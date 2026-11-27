@@ -7,7 +7,7 @@
 //! under test.
 
 use jouleon_core::losses::{EnergyScaling, IgbtParams};
-use jouleon_library::{find_igbt, IgbtRecord};
+use jouleon_library::{find_igbt, read_library, IgbtRecord};
 use serde_json::Value;
 
 const B6_CASE: &str = include_str!("../../../tests/reference/topology/b6-spwm-igbt/case.json");
@@ -81,14 +81,37 @@ fn diode_on_state_follows_temperature_convention() {
     assert_rel(p.v_f(100.0, 150.0).unwrap(), 1.75, 1e-12);
 }
 
+/// The record above has V_F0,ref = 1.0 V, where an absolute and a relative coefficient give the
+/// same number. The diode of `example-fixture-igbt-650v` in `data/library_v2.json` has
+/// V_F0,ref = 0.9 V, TC = −2e-3 at 25 °C. At 150 °C (ΔT = 125 K):
+/// absolute (V/K): 0.9 V − 2e-3 V/K · 125 K = 0.65 V; relative (1/K) would give
+/// 0.9 V · (1 − 0.25) = 0.675 V. r_F = 0.015 Ω · (1 + 0.002/K · 125 K) = 0.01875 Ω.
+#[test]
+fn diode_threshold_coefficient_is_absolute() {
+    let lib = read_library(include_str!("data/library_v2.json")).unwrap();
+    let r = lib
+        .igbts
+        .iter()
+        .find(|r| r.id == "example-fixture-igbt-650v")
+        .unwrap();
+    let p = r.diode_params().unwrap();
+    assert_eq!(p.v_f0_ref, 0.9);
+    assert_eq!(p.v_f0_tc, -0.002);
+    assert_rel(p.v_f0(150.0).unwrap(), 0.65, 1e-12);
+    assert!(!rel_close(p.v_f0(150.0).unwrap(), 0.675, 1e-3));
+    assert_rel(p.r_f(150.0).unwrap(), 0.01875, 1e-12);
+}
+
 /// E = E_ref · (I/I_ref)^K_i · (V/V_ref)^K_v · (1 + TC_E·(T_j − T_ref)).
 ///
 /// - E_on(50 A, 600 V, 125 °C) = 2 mJ · 0.5 = 1 mJ.
 /// - E_off(100 A, 600 V, 25 °C) = 3 mJ · (1 − 0.3) = 2.1 mJ.
-/// - E_on(100 A, 300 V, 125 °C) = 2 mJ · 0.5^1.4 = 2 mJ / 2.639016 = 0.757858 mJ
-///   (2^1.4 = e^(1.4·ln 2) = e^0.970406 = 2.639016, by hand; tolerance 1e-5 for the six digits).
-/// - E_rec(100 A, 300 V, 125 °C) = 1 mJ · 0.5^0.6 = 1 mJ / 1.515717 = 0.659754 mJ.
-/// - E_rec(50 A, 600 V, 25 °C) = 1 mJ · 0.5^0.6 · (1 − 0.6) = 0.263902 mJ.
+/// - E_on(100 A, 300 V, 125 °C) = 2 mJ · 0.5^1.4 = 0.75785828326 mJ.
+/// - E_rec(100 A, 300 V, 125 °C) = 1 mJ · 0.5^0.6 = 0.65975395539 mJ.
+/// - E_rec(50 A, 600 V, 25 °C) = 1 mJ · 0.5^0.6 · (1 − 0.6) = 0.26390158215 mJ.
+///
+/// The fractional powers are given to 11 significant digits (0.5^1.4 = 0.378929141627,
+/// 0.5^0.6 = 0.659753955386), so rel 1e-9 holds.
 #[test]
 fn switching_energies_scale_from_the_test_point() {
     let r = r100a();
@@ -96,9 +119,13 @@ fn switching_energies_scale_from_the_test_point() {
     let d = r.diode_params().unwrap();
     assert_rel(t.e_on(50.0, 600.0, 125.0).unwrap(), 1.0e-3, 1e-12);
     assert_rel(t.e_off(100.0, 600.0, 25.0).unwrap(), 2.1e-3, 1e-12);
-    assert_rel(t.e_on(100.0, 300.0, 125.0).unwrap(), 0.757858e-3, 1e-5);
-    assert_rel(d.e_rec(100.0, 300.0, 125.0).unwrap(), 0.659754e-3, 1e-5);
-    assert_rel(d.e_rec(50.0, 600.0, 25.0).unwrap(), 0.263902e-3, 1e-5);
+    assert_rel(t.e_on(100.0, 300.0, 125.0).unwrap(), 0.75785828326e-3, 1e-9);
+    assert_rel(
+        d.e_rec(100.0, 300.0, 125.0).unwrap(),
+        0.65975395539e-3,
+        1e-9,
+    );
+    assert_rel(d.e_rec(50.0, 600.0, 25.0).unwrap(), 0.26390158215e-3, 1e-9);
 }
 
 /// The E_on/E_off tables of `example-igbt-1200v-100a` follow the same scaling law at their grid
