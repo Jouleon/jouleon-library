@@ -227,3 +227,258 @@ fn to_json_refuses_invalid_records() {
     };
     to_json(&parts).unwrap();
 }
+
+// ---------------------------------------------------------------------------------------------
+// Format version 2: IGBT records (P1-LIB-02).
+//
+// The datasheet record `fixture-fictional-igbt-001` in `data/library_v2.json` is a fictional
+// test fixture ("Fictional Test Manufacturer"), not a real part.
+
+use jouleon_library::{
+    builtin_igbts, read_library, write_library, IgbtPackage, Library, LibraryError as E,
+};
+
+const V2: &str = include_str!("data/library_v2.json");
+
+fn v2() -> Value {
+    serde_json::from_str(V2).unwrap()
+}
+
+#[test]
+fn current_format_version_is_2() {
+    assert_eq!(FORMAT_VERSION, 2);
+    let out: Value = serde_json::from_str(&to_json(&builtin()).unwrap()).unwrap();
+    assert_eq!(out["format_version"], json!(2));
+    assert_eq!(out["igbts"], json!([]));
+}
+
+#[test]
+fn stored_v1_file_migrates_to_v2() {
+    let lib = read_library(V1).unwrap();
+    assert_eq!(lib.parts, from_json(V1).unwrap());
+    assert!(lib.igbts.is_empty());
+    // Re-written as v2 and read back unchanged.
+    let written = write_library(&lib).unwrap();
+    assert!(written.contains("\"format_version\": 2"));
+    assert_eq!(read_library(&written).unwrap(), lib);
+}
+
+#[test]
+fn igbts_key_in_a_v1_file_is_ignored_like_any_unknown_field() {
+    let mut v = v1();
+    v["igbts"] = v2()["igbts"].clone();
+    assert!(read_library(&v.to_string()).unwrap().igbts.is_empty());
+    // A malformed `igbts` value does not matter in v1 either.
+    v["igbts"] = json!(42);
+    read_library(&v.to_string()).unwrap();
+}
+
+#[test]
+fn stored_v2_file_loads_igbt_records() {
+    let lib = read_library(V2).unwrap();
+    assert_eq!(lib.parts.len(), 1);
+    assert_eq!(lib.igbts.len(), 2);
+
+    let ex = &lib.igbts[0];
+    assert_eq!(ex.id, "example-fixture-igbt-650v");
+    assert!(ex.is_example());
+    assert_eq!(ex.package, IgbtPackage::Discrete);
+    assert_eq!(ex.igbt.r_g_on, Some(10.0));
+    // Values are read unchanged and mapped field by field.
+    let p = ex.igbt_params().unwrap();
+    assert_eq!(p.v_ce0_tc, -0.001);
+    assert_eq!(p.r_ce_tc, 0.005);
+    assert_eq!(p.e_scaling.k_v, 1.3);
+    assert_eq!(ex.e_on_table().unwrap().energies[1], 0.00025);
+    assert!(ex.e_off_table().is_err());
+    assert_eq!(ex.diode_params().unwrap().e_rec_ref, 0.0003);
+
+    let fx = &lib.igbts[1];
+    assert_eq!(fx.package, IgbtPackage::Module);
+    let d = fx.source.datasheet().unwrap();
+    assert_eq!(d.document_number.as_deref(), Some("FTM-IGBT-0001"));
+    assert_eq!(d.page, "p. 4 Fig. 1-2; p. 9 Fig. 20");
+    // No switching data in the record: the mapping reports it instead of guessing.
+    assert_eq!(
+        fx.igbt_params(),
+        Err(E::MissingValue {
+            id: fx.id.clone(),
+            field: "igbt.switching"
+        })
+    );
+    assert_eq!(
+        fx.diode_params(),
+        Err(E::MissingValue {
+            id: fx.id.clone(),
+            field: "diode.recovery"
+        })
+    );
+    // `from_json` still returns the MOSFET-like parts of a v2 file.
+    assert_eq!(from_json(V2).unwrap(), lib.parts);
+}
+
+#[test]
+fn v2_round_trip_is_lossless() {
+    let stored = read_library(V2).unwrap();
+    assert_eq!(
+        read_library(&write_library(&stored).unwrap()).unwrap(),
+        stored
+    );
+
+    let mut lib = Library {
+        parts: builtin(),
+        igbts: builtin_igbts(),
+    };
+    assert_eq!(read_library(&write_library(&lib).unwrap()).unwrap(), lib);
+
+    // Values whose shortest decimal form has 17 significant digits.
+    let r = &mut lib.igbts[1];
+    r.igbt.on_state.v_0_tc = -(0.1 + 0.2) * 1e-3;
+    r.diode.recovery.as_mut().unwrap().scaling.k_i = 1.0 / 3.0;
+    r.igbt.e_on_table.as_mut().unwrap().energies[1] = std::f64::consts::PI * 1e-4;
+    r.diode.z_th_jc.elements[0].tau = std::f64::consts::E * 1e-4;
+    assert_eq!(read_library(&write_library(&lib).unwrap()).unwrap(), lib);
+}
+
+#[test]
+fn igbt_record_without_source_is_an_error() {
+    for idx in 0..2 {
+        let mut v = v2();
+        v["igbts"][idx].as_object_mut().unwrap().remove("source");
+        let id = v["igbts"][idx]["id"].as_str().unwrap().to_owned();
+        assert_eq!(
+            read_library(&v.to_string()),
+            Err(E::MissingSourceInList {
+                list: "igbts",
+                index: idx,
+                id: Some(id)
+            })
+        );
+    }
+    let mut v = v2();
+    v["igbts"][0]["source"] = Value::Null;
+    assert!(matches!(
+        read_library(&v.to_string()),
+        Err(E::MissingSourceInList { index: 0, .. })
+    ));
+}
+
+#[test]
+fn example_igbt_claiming_datasheet_is_an_error() {
+    let mut v = v2();
+    v["igbts"][0]["source"] = v["igbts"][1]["source"].clone();
+    assert_eq!(
+        read_library(&v.to_string()),
+        Err(E::ExampleClaimsDatasheet {
+            id: "example-fixture-igbt-650v".into()
+        })
+    );
+    let mut v = v2();
+    v["igbts"][1]["source"] = json!({ "kind": "example" });
+    assert_eq!(
+        read_library(&v.to_string()),
+        Err(E::ExampleNotNamedAsExample {
+            id: "fixture-fictional-igbt-001".into()
+        })
+    );
+}
+
+#[test]
+fn ids_must_be_unique_across_device_classes() {
+    let mut v = v2();
+    v["igbts"][0]["id"] = json!("example-fixture-si-60v");
+    assert_eq!(
+        read_library(&v.to_string()),
+        Err(E::DuplicateId {
+            id: "example-fixture-si-60v".into()
+        })
+    );
+    let mut v = v2();
+    let first = v["igbts"][1].clone();
+    v["igbts"].as_array_mut().unwrap().push(first);
+    assert!(matches!(
+        read_library(&v.to_string()),
+        Err(E::DuplicateId { .. })
+    ));
+}
+
+#[test]
+fn invalid_igbt_values_are_errors() {
+    let cases: [(&str, Value, &str); 5] = [
+        ("/igbts/0/v_ces_max", json!(-650.0), "v_ces_max"),
+        (
+            "/igbts/0/igbt/on_state/r_ref",
+            json!(-0.02),
+            "igbt.on_state",
+        ),
+        (
+            "/igbts/0/diode/recovery/scaling/v_ref",
+            json!(0.0),
+            "diode.recovery",
+        ),
+        (
+            "/igbts/0/igbt/e_on_table/currents",
+            json!([0.0, 50.0, 25.0]),
+            "igbt.e_on_table",
+        ),
+        (
+            "/igbts/1/diode/z_th_jc/elements",
+            json!([]),
+            "diode.z_th_jc",
+        ),
+    ];
+    for (ptr, value, field) in cases {
+        let mut v = v2();
+        *v.pointer_mut(ptr).unwrap() = value;
+        match read_library(&v.to_string()) {
+            Err(E::InvalidValue { field: f, .. }) if f == field => {}
+            other => panic!("{ptr}: {other:?}"),
+        }
+    }
+}
+
+#[test]
+fn malformed_igbt_input_returns_errors_without_panicking() {
+    let inputs = [
+        r#"{"format_version": 2, "parts": [], "igbts": {}}"#,
+        r#"{"format_version": 2, "parts": [], "igbts": [42]}"#,
+        r#"{"format_version": 2, "parts": [], "igbts": [{}]}"#,
+        r#"{"format_version": 2, "parts": [], "igbts": [{"id": "x", "source": {"kind": "example"}}]}"#,
+        r#"{"format_version": 2, "igbts": []}"#,
+        r#"{"format_version": 0, "parts": []}"#,
+    ];
+    for input in inputs {
+        assert!(read_library(input).is_err(), "accepted: {input:?}");
+    }
+    // Wrong package kind and wrong type of a nested number.
+    let mut v = v2();
+    v["igbts"][0]["package"] = json!("press_pack");
+    assert!(matches!(read_library(&v.to_string()), Err(E::Parse(_))));
+    let mut v = v2();
+    v["igbts"][0]["igbt"]["on_state"]["v_0_ref"] = json!("0.7 V");
+    assert!(matches!(read_library(&v.to_string()), Err(E::Parse(_))));
+    // `igbts` is optional in v2.
+    assert_eq!(
+        read_library(r#"{"format_version": 2, "parts": []}"#).unwrap(),
+        Library::default()
+    );
+    for end in (0..V2.len()).filter(|&i| V2.is_char_boundary(i)) {
+        let _ = read_library(&V2[..end]);
+    }
+}
+
+#[test]
+fn write_library_refuses_invalid_igbt_records() {
+    let mut lib = Library {
+        parts: vec![],
+        igbts: builtin_igbts(),
+    };
+    lib.igbts[0].i_c_nom = 0.0;
+    assert!(matches!(
+        write_library(&lib),
+        Err(E::InvalidValue {
+            field: "i_c_nom",
+            ..
+        })
+    ));
+}

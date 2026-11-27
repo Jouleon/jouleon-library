@@ -1,35 +1,106 @@
 //! Library file format (JSON) for importing and exporting records.
 //!
 //! ```json
-//! { "format_version": 1, "parts": [ { "id": "...", ..., "source": { "kind": "example" } } ] }
+//! {
+//!   "format_version": 2,
+//!   "parts": [ { "id": "...", ..., "source": { "kind": "example" } } ],
+//!   "igbts": [ { "id": "...", "igbt": { ... }, "diode": { ... }, "source": { ... } } ]
+//! }
 //! ```
 //!
-//! Reading is strict: `format_version` must be supported, every part must have a `source`, and
-//! all records must pass [`crate::validate_all`]. Unknown extra fields are ignored (forward
+//! Versions:
+//!
+//! - **1**: `parts` (MOSFET-like [`Switch`] records) only.
+//! - **2** (current): adds the optional list `igbts` ([`IgbtRecord`]). `parts` is unchanged.
+//!   Migration v1 → v2: `igbts` is empty. Like any unknown field, an `igbts` key in a version-1
+//!   file is ignored (a version-1 reader never saw it).
+//!
+//! Reading is strict: `format_version` must be supported, every record must have a `source`, and
+//! all records must pass [`validate_library`]. Unknown extra fields are ignored (forward
 //! compatibility). Writing validates first, so an invalid record is never written.
 //!
 //! Any change to the serialised shape bumps [`FORMAT_VERSION`] and adds a migration plus a test
 //! that reads a stored file of the previous version (`tests/data/`).
 
-use crate::{validate_all, LibraryError, Switch};
+use crate::{validate_all, IgbtRecord, LibraryError, Switch};
+use serde::de::DeserializeOwned;
 use serde::Serialize;
-use serde_json::Value;
+use serde_json::{Map, Value};
 
-/// Current library file format version. Files with another version are rejected.
-pub const FORMAT_VERSION: u32 = 1;
+/// Current library file format version (written by [`write_library`] / [`to_json`]).
+pub const FORMAT_VERSION: u32 = 2;
+
+/// Oldest format version that can still be read (migrated on load).
+const OLDEST_READABLE_VERSION: u64 = 1;
+
+/// Contents of a library file, all device classes.
+#[derive(Debug, Clone, PartialEq, Default, Serialize)]
+pub struct Library {
+    /// MOSFET-like switches (file key `parts`).
+    pub parts: Vec<Switch>,
+    /// IGBT switch positions with antiparallel diode (file key `igbts`, format version ≥ 2).
+    pub igbts: Vec<IgbtRecord>,
+}
 
 #[derive(Serialize)]
 struct FileOut<'a> {
     format_version: u32,
-    parts: &'a [Switch],
+    #[serde(flatten)]
+    library: &'a Library,
 }
 
-/// Parses and validates a library file.
+/// Validates every record of every device class and checks that ids are unique across all of
+/// them (a MOSFET and an IGBT record must not share an id).
+pub fn validate_library(lib: &Library) -> Result<(), LibraryError> {
+    validate_all(&lib.parts)?;
+    let mut seen: std::collections::HashSet<&str> =
+        lib.parts.iter().map(|p| p.id.as_str()).collect();
+    for r in &lib.igbts {
+        r.validate()?;
+        if !seen.insert(r.id.as_str()) {
+            return Err(LibraryError::DuplicateId { id: r.id.clone() });
+        }
+    }
+    Ok(())
+}
+
+/// Deserialises the records of one list. `missing_source` builds the error for a record without
+/// `source` (or `source: null`) from its index and id.
+fn read_list<T: DeserializeOwned>(
+    obj: &Map<String, Value>,
+    key: &str,
+    required: bool,
+    missing_source: impl Fn(usize, Option<String>) -> LibraryError,
+) -> Result<Vec<T>, LibraryError> {
+    let list = match obj.get(key) {
+        Some(v) => v
+            .as_array()
+            .ok_or_else(|| LibraryError::Parse(format!("`{key}` must be an array")))?,
+        None if required => return Err(LibraryError::Parse(format!("missing field `{key}`"))),
+        None => return Ok(Vec::new()),
+    };
+    let mut out = Vec::with_capacity(list.len());
+    for (index, rec) in list.iter().enumerate() {
+        let id = rec.get("id").and_then(Value::as_str).map(str::to_owned);
+        if matches!(rec.get("source"), None | Some(Value::Null)) {
+            return Err(missing_source(index, id));
+        }
+        let parsed: T = serde_json::from_value(rec.clone()).map_err(|e| {
+            let name = id.as_deref().unwrap_or("?");
+            LibraryError::Parse(format!("{key} {index} ({name}): {e}"))
+        })?;
+        out.push(parsed);
+    }
+    Ok(out)
+}
+
+/// Parses, migrates (v1 → current) and validates a library file with all device classes.
 ///
 /// Errors: [`LibraryError::Parse`] for malformed JSON or wrong types,
-/// [`LibraryError::UnsupportedFormatVersion`], [`LibraryError::MissingSource`] for a part
-/// without `source` (or `source: null`), and every error of [`crate::validate_all`].
-pub fn from_json(json: &str) -> Result<Vec<Switch>, LibraryError> {
+/// [`LibraryError::UnsupportedFormatVersion`], [`LibraryError::MissingSource`] for a `parts`
+/// record and [`LibraryError::MissingSourceInList`] for an `igbts` record without `source`, and
+/// every error of [`validate_library`].
+pub fn read_library(json: &str) -> Result<Library, LibraryError> {
     let root: Value = serde_json::from_str(json).map_err(|e| LibraryError::Parse(e.to_string()))?;
     let obj = root
         .as_object()
@@ -42,41 +113,56 @@ pub fn from_json(json: &str) -> Result<Vec<Switch>, LibraryError> {
         .ok_or_else(|| {
             LibraryError::Parse("`format_version` must be a non-negative integer".into())
         })?;
-    if version != u64::from(FORMAT_VERSION) {
+    if !(OLDEST_READABLE_VERSION..=u64::from(FORMAT_VERSION)).contains(&version) {
         return Err(LibraryError::UnsupportedFormatVersion {
             found: version,
             supported: FORMAT_VERSION,
         });
     }
 
-    let parts = obj
-        .get("parts")
-        .ok_or_else(|| LibraryError::Parse("missing field `parts`".into()))?
-        .as_array()
-        .ok_or_else(|| LibraryError::Parse("`parts` must be an array".into()))?;
-
-    let mut out = Vec::with_capacity(parts.len());
-    for (index, part) in parts.iter().enumerate() {
-        let id = part.get("id").and_then(Value::as_str).map(str::to_owned);
-        if matches!(part.get("source"), None | Some(Value::Null)) {
-            return Err(LibraryError::MissingSource { index, id });
-        }
-        let switch: Switch = serde_json::from_value(part.clone()).map_err(|e| {
-            let name = id.as_deref().unwrap_or("?");
-            LibraryError::Parse(format!("part {index} ({name}): {e}"))
-        })?;
-        out.push(switch);
-    }
-    validate_all(&out)?;
-    Ok(out)
+    let parts = read_list(obj, "parts", true, |index, id| {
+        LibraryError::MissingSource { index, id }
+    })?;
+    let igbts = if version >= 2 {
+        read_list(obj, "igbts", false, |index, id| {
+            LibraryError::MissingSourceInList {
+                list: "igbts",
+                index,
+                id,
+            }
+        })?
+    } else {
+        // v1 → v2 migration: no IGBT records.
+        Vec::new()
+    };
+    let lib = Library { parts, igbts };
+    validate_library(&lib)?;
+    Ok(lib)
 }
 
-/// Validates the records and writes them as a library file of version [`FORMAT_VERSION`].
-pub fn to_json(parts: &[Switch]) -> Result<String, LibraryError> {
-    validate_all(parts)?;
+/// Parses and validates a library file and returns its MOSFET-like `parts`.
+///
+/// The whole file is validated (including `igbts`); use [`read_library`] to get all device
+/// classes. Errors: as [`read_library`].
+pub fn from_json(json: &str) -> Result<Vec<Switch>, LibraryError> {
+    read_library(json).map(|lib| lib.parts)
+}
+
+/// Validates all records and writes them as a library file of version [`FORMAT_VERSION`].
+pub fn write_library(lib: &Library) -> Result<String, LibraryError> {
+    validate_library(lib)?;
     serde_json::to_string_pretty(&FileOut {
         format_version: FORMAT_VERSION,
-        parts,
+        library: lib,
     })
     .map_err(|e| LibraryError::Parse(e.to_string()))
+}
+
+/// Validates the records and writes them as a library file of version [`FORMAT_VERSION`] with
+/// an empty `igbts` list.
+pub fn to_json(parts: &[Switch]) -> Result<String, LibraryError> {
+    write_library(&Library {
+        parts: parts.to_vec(),
+        igbts: Vec::new(),
+    })
 }

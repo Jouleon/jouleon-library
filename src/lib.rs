@@ -8,16 +8,26 @@
 //! revision, page, who extracted it) or the explicit [`Source::Example`] marker. Parts named
 //! `example-*` must use the example marker and must not claim a datasheet. Records are checked
 //! with [`Switch::validate`] / [`validate_all`]; loading data with a missing source is an error.
+//!
+//! Device classes: MOSFET-like switches ([`Switch`], [`builtin`], [`find`]) and IGBT switch
+//! positions with antiparallel diode ([`IgbtRecord`], [`builtin_igbts`], [`find_igbt`], mapped
+//! to the `jouleon-core` IGBT/diode loss parameters in [`igbt`]).
 
 mod error;
 pub mod file;
+pub mod igbt;
 pub mod provenance;
 
 pub use error::LibraryError;
-pub use file::{from_json, to_json, FORMAT_VERSION};
+pub use file::{
+    from_json, read_library, to_json, validate_library, write_library, Library, FORMAT_VERSION,
+};
+pub use igbt::{
+    DiodeChip, DiodeRecovery, IgbtChip, IgbtPackage, IgbtRecord, IgbtSwitching, LinearOnState,
+};
 pub use provenance::{is_example_id, DatasheetRef, ExtractedBy, Source, EXAMPLE_ID_PREFIX};
 
-use jouleon_core::losses::MosfetParams;
+use jouleon_core::losses::{EnergyScaling, MosfetParams, SwitchingEnergyTable};
 use jouleon_core::thermal::{Foster, FosterElement};
 use serde::{Deserialize, Serialize};
 
@@ -55,54 +65,63 @@ impl Switch {
     /// - for [`Source::Datasheet`], title, manufacturer, revision and page are not blank, and an
     ///   AI import names its reviewer.
     pub fn validate(&self) -> Result<(), LibraryError> {
-        let id = &self.id;
-        let empty = |field: &'static str| LibraryError::EmptyField {
-            id: id.clone(),
-            field,
-        };
-        if is_blank(id) {
-            return Err(empty("id"));
-        }
-        if is_blank(&self.description) {
-            return Err(empty("description"));
-        }
-        match (&self.source, is_example_id(id)) {
-            (Source::Datasheet(_), true) => {
-                return Err(LibraryError::ExampleClaimsDatasheet { id: id.clone() })
-            }
-            (Source::Example { .. }, false) => {
-                return Err(LibraryError::ExampleNotNamedAsExample { id: id.clone() })
-            }
-            (Source::Example { .. }, true) => {
-                if !self.description.to_lowercase().contains("example") {
-                    return Err(LibraryError::ExampleDescriptionMissingMarker { id: id.clone() });
-                }
-            }
-            (Source::Datasheet(d), false) => {
-                for (field, value) in [
-                    ("source.title", &d.title),
-                    ("source.manufacturer", &d.manufacturer),
-                    ("source.revision", &d.revision),
-                    ("source.page", &d.page),
-                ] {
-                    if is_blank(value) {
-                        return Err(empty(field));
-                    }
-                }
-                if let Some(n) = &d.document_number {
-                    if is_blank(n) {
-                        return Err(empty("source.document_number"));
-                    }
-                }
-                if let ExtractedBy::AiImport { reviewer } = &d.extracted_by {
-                    if is_blank(reviewer) {
-                        return Err(empty("source.extracted_by.reviewer"));
-                    }
-                }
-            }
-        }
-        Ok(())
+        validate_provenance(&self.id, &self.description, &self.source)
     }
+}
+
+/// Provenance rules shared by every record type ([`Switch`], [`IgbtRecord`]); see
+/// [`Switch::validate`] for the list.
+pub(crate) fn validate_provenance(
+    id: &str,
+    description: &str,
+    source: &Source,
+) -> Result<(), LibraryError> {
+    let empty = |field: &'static str| LibraryError::EmptyField {
+        id: id.to_owned(),
+        field,
+    };
+    if is_blank(id) {
+        return Err(empty("id"));
+    }
+    if is_blank(description) {
+        return Err(empty("description"));
+    }
+    match (source, is_example_id(id)) {
+        (Source::Datasheet(_), true) => {
+            return Err(LibraryError::ExampleClaimsDatasheet { id: id.to_owned() })
+        }
+        (Source::Example { .. }, false) => {
+            return Err(LibraryError::ExampleNotNamedAsExample { id: id.to_owned() })
+        }
+        (Source::Example { .. }, true) => {
+            if !description.to_lowercase().contains("example") {
+                return Err(LibraryError::ExampleDescriptionMissingMarker { id: id.to_owned() });
+            }
+        }
+        (Source::Datasheet(d), false) => {
+            for (field, value) in [
+                ("source.title", &d.title),
+                ("source.manufacturer", &d.manufacturer),
+                ("source.revision", &d.revision),
+                ("source.page", &d.page),
+            ] {
+                if is_blank(value) {
+                    return Err(empty(field));
+                }
+            }
+            if let Some(n) = &d.document_number {
+                if is_blank(n) {
+                    return Err(empty("source.document_number"));
+                }
+            }
+            if let ExtractedBy::AiImport { reviewer } = &d.extracted_by {
+                if is_blank(reviewer) {
+                    return Err(empty("source.extracted_by.reviewer"));
+                }
+            }
+        }
+    }
+    Ok(())
 }
 
 /// Validates every record ([`Switch::validate`]) and checks that ids are unique.
@@ -202,6 +221,172 @@ pub fn find(id: &str) -> Option<Switch> {
     builtin().into_iter().find(|s| s.id == id)
 }
 
+/// The built-in example IGBT records (illustrative values, not from any datasheet).
+///
+/// - `example-igbt-1200v`: 1200 V / 150 A module position with the inline device data of the
+///   reference case `tests/reference/topology/b6-spwm-igbt` (on-state and energies at
+///   T_j = 125 °C, no temperature coefficients, linear energy scaling).
+/// - `example-igbt-1200v-100a`: 1200 V / 100 A discrete with temperature coefficients,
+///   SEMIKRON-type energy scaling (typical exponents from Wintrich et al., *Application Manual
+///   Power Semiconductors*, 2nd ed., 2015, section 3.3) and sampled E_on/E_off tables that follow
+///   the same scaling law at the grid points (same values as the generic example in the
+///   `jouleon_core::losses::igbt` unit tests).
+pub fn builtin_igbts() -> Vec<IgbtRecord> {
+    vec![
+        IgbtRecord {
+            id: "example-igbt-1200v".into(),
+            description: "Generic 1200 V / 150 A IGBT module position with antiparallel diode \
+                          (example values of the B6 reference case)"
+                .into(),
+            technology: "Si IGBT".into(),
+            package: IgbtPackage::Module,
+            v_ces_max: 1200.0,
+            i_c_nom: 150.0,
+            igbt: IgbtChip {
+                on_state: LinearOnState {
+                    t_j_ref: 125.0,
+                    v_0_ref: 0.8,
+                    v_0_tc: 0.0,
+                    r_ref: 0.008,
+                    r_tc: 0.0,
+                },
+                switching: Some(IgbtSwitching {
+                    e_on_ref: 6e-3,
+                    e_off_ref: 8e-3,
+                    scaling: EnergyScaling::linear(150.0, 600.0, 125.0),
+                }),
+                e_on_table: None,
+                e_off_table: None,
+                r_g_on: None,
+                r_g_off: None,
+                z_th_jc: Foster {
+                    elements: vec![
+                        FosterElement { r: 0.02, tau: 1e-3 },
+                        FosterElement { r: 0.06, tau: 2e-2 },
+                        FosterElement { r: 0.04, tau: 1e-1 },
+                    ],
+                },
+            },
+            diode: DiodeChip {
+                on_state: LinearOnState {
+                    t_j_ref: 125.0,
+                    v_0_ref: 0.9,
+                    v_0_tc: 0.0,
+                    r_ref: 0.006,
+                    r_tc: 0.0,
+                },
+                recovery: Some(DiodeRecovery {
+                    e_rec_ref: 4e-3,
+                    scaling: EnergyScaling::linear(150.0, 600.0, 125.0),
+                }),
+                e_rec_table: None,
+                z_th_jc: Foster {
+                    elements: vec![
+                        FosterElement { r: 0.04, tau: 1e-3 },
+                        FosterElement { r: 0.10, tau: 2e-2 },
+                        FosterElement { r: 0.06, tau: 1e-1 },
+                    ],
+                },
+            },
+            source: builtin_example_source(),
+        },
+        IgbtRecord {
+            id: "example-igbt-1200v-100a".into(),
+            description: "Generic 1200 V / 100 A discrete IGBT with co-packed diode \
+                          (example values)"
+                .into(),
+            technology: "Si IGBT".into(),
+            package: IgbtPackage::Discrete,
+            v_ces_max: 1200.0,
+            i_c_nom: 100.0,
+            igbt: IgbtChip {
+                on_state: LinearOnState {
+                    t_j_ref: 25.0,
+                    v_0_ref: 0.8,
+                    v_0_tc: -1e-3,
+                    r_ref: 0.010,
+                    r_tc: 0.004,
+                },
+                switching: Some(IgbtSwitching {
+                    e_on_ref: 2e-3,
+                    e_off_ref: 3e-3,
+                    scaling: EnergyScaling {
+                        i_ref: 100.0,
+                        v_ref: 600.0,
+                        t_j_ref: 125.0,
+                        k_i: 1.0,
+                        k_v: 1.4,
+                        tc_e: 0.003,
+                    },
+                }),
+                // E(I, 600 V, T_j) = E_ref · I/100 A · (1 + 0.003/K · (T_j − 125 °C)),
+                // i.e. factor 0.7 at 25 °C; grid starts at the origin.
+                e_on_table: Some(SwitchingEnergyTable {
+                    currents: vec![0.0, 50.0, 100.0, 150.0],
+                    voltages: vec![600.0],
+                    temperatures: vec![25.0, 125.0],
+                    energies: vec![
+                        0.0, 0.7e-3, 1.4e-3, 2.1e-3, // 25 °C
+                        0.0, 1.0e-3, 2.0e-3, 3.0e-3, // 125 °C
+                    ],
+                }),
+                e_off_table: Some(SwitchingEnergyTable {
+                    currents: vec![0.0, 50.0, 100.0, 150.0],
+                    voltages: vec![600.0],
+                    temperatures: vec![25.0, 125.0],
+                    energies: vec![
+                        0.0, 1.05e-3, 2.1e-3, 3.15e-3, // 25 °C
+                        0.0, 1.5e-3, 3.0e-3, 4.5e-3, // 125 °C
+                    ],
+                }),
+                r_g_on: Some(5.0),
+                r_g_off: Some(5.0),
+                z_th_jc: Foster {
+                    elements: vec![
+                        FosterElement { r: 0.05, tau: 5e-4 },
+                        FosterElement { r: 0.15, tau: 5e-3 },
+                        FosterElement { r: 0.10, tau: 5e-2 },
+                    ],
+                },
+            },
+            diode: DiodeChip {
+                on_state: LinearOnState {
+                    t_j_ref: 25.0,
+                    v_0_ref: 1.0,
+                    v_0_tc: -2e-3,
+                    r_ref: 0.008,
+                    r_tc: 0.002,
+                },
+                recovery: Some(DiodeRecovery {
+                    e_rec_ref: 1e-3,
+                    scaling: EnergyScaling {
+                        i_ref: 100.0,
+                        v_ref: 600.0,
+                        t_j_ref: 125.0,
+                        k_i: 0.6,
+                        k_v: 0.6,
+                        tc_e: 0.006,
+                    },
+                }),
+                e_rec_table: None,
+                z_th_jc: Foster {
+                    elements: vec![
+                        FosterElement { r: 0.10, tau: 5e-4 },
+                        FosterElement { r: 0.25, tau: 5e-3 },
+                        FosterElement { r: 0.15, tau: 5e-2 },
+                    ],
+                },
+            },
+            source: builtin_example_source(),
+        },
+    ]
+}
+
+/// Finds an IGBT record in the built-in library by id.
+pub fn find_igbt(id: &str) -> Option<IgbtRecord> {
+    builtin_igbts().into_iter().find(|s| s.id == id)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -213,6 +398,19 @@ mod tests {
             assert_eq!(lib.iter().filter(|o| o.id == s.id).count(), 1);
             assert!(find(&s.id).is_some());
             assert!(s.z_th_jc.r_th() > 0.0);
+        }
+    }
+
+    #[test]
+    fn builtin_ids_are_unique_across_device_classes() {
+        let lib = Library {
+            parts: builtin(),
+            igbts: builtin_igbts(),
+        };
+        validate_library(&lib).unwrap();
+        for r in &lib.igbts {
+            assert!(find_igbt(&r.id).is_some());
+            assert!(find(&r.id).is_none());
         }
     }
 

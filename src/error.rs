@@ -48,6 +48,34 @@ pub enum LibraryError {
         /// The duplicated id.
         id: String,
     },
+    /// A record in a list other than `parts` (e.g. `igbts`) has no `source`.
+    /// (`parts` reports [`LibraryError::MissingSource`].)
+    MissingSourceInList {
+        /// Name of the list in the library file, e.g. `"igbts"`.
+        list: &'static str,
+        /// Position of the record in that list (0-based).
+        index: usize,
+        /// Id of the record, if it has one.
+        id: Option<String>,
+    },
+    /// A numeric value of a record is out of its valid range (e.g. negative, not finite,
+    /// inconsistent table size).
+    InvalidValue {
+        /// Part id.
+        id: String,
+        /// Field path, e.g. `"igbt.on_state"`.
+        field: &'static str,
+        /// What is wrong, from the range check.
+        message: String,
+    },
+    /// A value needed for a mapping is not in the record (it was left empty because the
+    /// datasheet does not give it). Never filled with a guess.
+    MissingValue {
+        /// Part id.
+        id: String,
+        /// Field path, e.g. `"igbt.switching"`.
+        field: &'static str,
+    },
 }
 
 impl std::fmt::Display for LibraryError {
@@ -76,6 +104,17 @@ impl std::fmt::Display for LibraryError {
             ),
             LibraryError::EmptyField { id, field } => write!(f, "{id}: field {field} is empty"),
             LibraryError::DuplicateId { id } => write!(f, "duplicate part id: {id}"),
+            LibraryError::MissingSourceInList { list, index, id } => match id {
+                Some(id) => write!(f, "{list} record {index} ({id}) has no source"),
+                None => write!(f, "{list} record {index} has no source"),
+            },
+            LibraryError::InvalidValue { id, field, message } => {
+                write!(f, "{id}: invalid value in {field}: {message}")
+            }
+            LibraryError::MissingValue { id, field } => write!(
+                f,
+                "{id}: {field} is not given for this part (the datasheet value is missing)"
+            ),
         }
     }
 }
