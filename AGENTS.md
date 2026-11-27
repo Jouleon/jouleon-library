@@ -14,8 +14,25 @@ Owner role: `library-io` · Full instructions: [docs/agents/implementation/libra
 - `Switch::validate` / `validate_all`: `example-*` ids (case-insensitive) must use
   `Source::Example` and say "example" in the description; `Source::Example` requires an
   `example-*` id; datasheet fields must not be blank; ids are unique.
-- `from_json` / `to_json` (`src/file.rs`): library file with `format_version` (currently 1).
-  A part without `source` is `LibraryError::MissingSource`. Shape changes bump the version and
-  add a migration test against a stored file in `tests/data/`.
+- `from_json` / `to_json` (`src/file.rs`): library file with `format_version` (currently 2,
+  see below). A part without `source` is `LibraryError::MissingSource`. Shape changes bump the
+  version and add a migration test against a stored file in `tests/data/`.
+
+## IGBT records (P1-LIB-02)
+
+- `IgbtRecord` (`src/igbt.rs`): one switch position (IGBT + antiparallel diode) of a module or
+  discrete. Same provenance rules as `Switch` (shared `validate_provenance`), plus range checks
+  (`LibraryError::InvalidValue`). Mapping in the same module: `igbt_params()`,
+  `diode_params()`, `e_on_table()`, `e_off_table()`, `e_rec_table()`.
+- Temperature convention (decided by Lukas): threshold voltage absolute in V/K, slope
+  resistance relative in 1/K, exactly as `jouleon_core::losses::{IgbtParams, DiodeParams}`.
+- Switching data (`switching`, `recovery`, tables, gate resistances) is optional. Missing data
+  stays `None` and the mapping returns `LibraryError::MissingValue`; never fill it with a guess.
+- Built-ins: `builtin_igbts()` / `find_igbt()`. `example-igbt-1200v` carries the inline device
+  of `tests/reference/topology/b6-spwm-igbt` (tested against `case.json`); keep them in sync.
+- File format 2 adds the optional top-level list `igbts`; v1 files load with no IGBTs (an
+  `igbts` key in a v1 file is ignored). `read_library` / `write_library` handle all device
+  classes; ids are unique across classes. A record in `igbts` without source is
+  `LibraryError::MissingSourceInList`.
 
 Repository-wide rules: [AGENTS.md](../../AGENTS.md).
