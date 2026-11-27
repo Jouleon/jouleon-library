@@ -264,13 +264,17 @@ fn stored_v1_file_migrates_to_v2() {
 }
 
 #[test]
-fn igbts_key_in_a_v1_file_is_ignored_like_any_unknown_field() {
+fn igbts_key_in_a_v1_file_is_an_error() {
+    // Decided by the maintainer (PR #52 review, finding 3): silently dropping the records would
+    // lose sourced library data when the file is saved again as v2.
     let mut v = v1();
     v["igbts"] = v2()["igbts"].clone();
-    assert!(read_library(&v.to_string()).unwrap().igbts.is_empty());
-    // A malformed `igbts` value does not matter in v1 either.
+    assert!(matches!(read_library(&v.to_string()), Err(E::Parse(_))));
     v["igbts"] = json!(42);
-    read_library(&v.to_string()).unwrap();
+    assert!(matches!(read_library(&v.to_string()), Err(E::Parse(_))));
+    // Without the key the v1 file still migrates.
+    v.as_object_mut().unwrap().remove("igbts");
+    assert!(read_library(&v.to_string()).unwrap().igbts.is_empty());
 }
 
 #[test]

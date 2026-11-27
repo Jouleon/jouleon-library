@@ -12,8 +12,8 @@
 //!
 //! - **1**: `parts` (MOSFET-like [`Switch`] records) only.
 //! - **2** (current): adds the optional list `igbts` ([`IgbtRecord`]). `parts` is unchanged.
-//!   Migration v1 → v2: `igbts` is empty. Like any unknown field, an `igbts` key in a version-1
-//!   file is ignored (a version-1 reader never saw it).
+//!   Migration v1 → v2: `igbts` is empty. An `igbts` key in a version-1 file is an error
+//!   ([`LibraryError::Parse`]): dropping it silently would lose sourced records on the next save.
 //!
 //! Reading is strict: `format_version` must be supported, every record must have a `source`, and
 //! all records must pass [`validate_library`]. Unknown extra fields are ignored (forward
@@ -132,7 +132,14 @@ pub fn read_library(json: &str) -> Result<Library, LibraryError> {
             }
         })?
     } else {
-        // v1 → v2 migration: no IGBT records.
+        // v1 → v2 migration: no IGBT records. A v1 file cannot legitimately contain `igbts`
+        // (hand edit or broken writer); refuse it instead of losing the records on re-save.
+        if obj.contains_key("igbts") {
+            return Err(LibraryError::Parse(
+                "`igbts` requires format_version >= 2; set format_version to 2 to keep these records"
+                    .to_string(),
+            ));
+        }
         Vec::new()
     };
     let lib = Library { parts, igbts };
