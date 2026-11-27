@@ -10,9 +10,11 @@
 //! with [`Switch::validate`] / [`validate_all`]; loading data with a missing source is an error.
 
 mod error;
+pub mod file;
 pub mod provenance;
 
 pub use error::LibraryError;
+pub use file::{from_json, to_json, FORMAT_VERSION};
 pub use provenance::{is_example_id, DatasheetRef, ExtractedBy, Source, EXAMPLE_ID_PREFIX};
 
 use jouleon_core::losses::MosfetParams;

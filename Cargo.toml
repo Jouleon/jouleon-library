@@ -10,3 +10,6 @@ rust-version.workspace = true
 [dependencies]
 jouleon-core = { workspace = true }
 serde = { workspace = true }
+# Library file format (JSON). float_roundtrip makes f64 parsing exact so that
+# record -> JSON -> record is lossless.
+serde_json = { workspace = true, features = ["float_roundtrip"] }

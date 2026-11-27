@@ -1,0 +1,46 @@
+{
+  "format_version": 1,
+  "parts": [
+    {
+      "id": "example-fixture-si-60v",
+      "description": "Generic 60 V silicon MOSFET (example values, test fixture)",
+      "technology": "Si MOSFET",
+      "v_ds_max": 60.0,
+      "electrical": {
+        "r_ds_on_25": 0.003,
+        "r_ds_on_tc": 0.006,
+        "e_on_ref": 3e-5,
+        "e_off_ref": 2e-5,
+        "i_ref": 40.0,
+        "v_ref": 30.0
+      },
+      "z_th_jc": { "elements": [ { "r": 0.2, "tau": 0.0003 }, { "r": 0.3, "tau": 0.004 } ] },
+      "source": { "kind": "example", "note": "Illustrative values for tests." }
+    },
+    {
+      "id": "fixture-fictional-001",
+      "description": "Fictional part for provenance tests (not a real part number)",
+      "technology": "SiC MOSFET",
+      "v_ds_max": 1200.0,
+      "electrical": {
+        "r_ds_on_25": 0.03,
+        "r_ds_on_tc": 0.004,
+        "e_on_ref": 0.0004,
+        "e_off_ref": 0.0001,
+        "i_ref": 30.0,
+        "v_ref": 800.0
+      },
+      "z_th_jc": { "elements": [ { "r": 0.1, "tau": 0.0005 }, { "r": 0.2, "tau": 0.01 } ] },
+      "source": {
+        "kind": "datasheet",
+        "title": "Fictional test datasheet",
+        "manufacturer": "Fictional Test Manufacturer",
+        "document_number": "FTM-0001",
+        "revision": "Rev. 1.0",
+        "page": "p. 3 Tab. 2; p. 7 Fig. 9",
+        "extracted_by": { "method": "ai_import", "reviewer": "test-reviewer" }
+      },
+      "future_field_ignored": true
+    }
+  ]
+}
