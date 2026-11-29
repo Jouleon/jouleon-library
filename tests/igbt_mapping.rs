@@ -195,7 +195,7 @@ fn b6_example_matches_reference_case_device() {
     );
     assert_rel(
         d.recovery_loss(i_sw, v_dc, f_sw, t_j).unwrap(),
-        expected("/diode/switching_w"),
+        expected("/diode/reverse_recovery_w"),
         1e-9,
     );
 }
