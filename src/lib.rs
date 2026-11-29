@@ -11,11 +11,14 @@
 //!
 //! Device classes: MOSFET-like switches ([`Switch`], [`builtin`], [`find`]) and IGBT switch
 //! positions with antiparallel diode ([`IgbtRecord`], [`builtin_igbts`], [`find_igbt`], mapped
-//! to the `jouleon-core` IGBT/diode loss parameters in [`igbt`]).
+//! to the `jouleon-core` IGBT/diode loss parameters in [`igbt`]) and magnetic core materials
+//! ([`MagneticMaterial`], [`builtin_magnetic_materials`], [`find_magnetic_material`], mapped to
+//! `jouleon_core::losses::SteinmetzParams` in [`magnetics`]).
 
 mod error;
 pub mod file;
 pub mod igbt;
+pub mod magnetics;
 pub mod provenance;
 
 pub use error::LibraryError;
@@ -24,6 +27,9 @@ pub use file::{
 };
 pub use igbt::{
     DiodeChip, DiodeRecovery, IgbtChip, IgbtPackage, IgbtRecord, IgbtSwitching, LinearOnState,
+};
+pub use magnetics::{
+    builtin_magnetic_materials, find_magnetic_material, MagneticMaterial, SteinmetzFitRange,
 };
 pub use provenance::{is_example_id, DatasheetRef, ExtractedBy, Source, EXAMPLE_ID_PREFIX};
 

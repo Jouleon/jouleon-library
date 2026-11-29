@@ -35,4 +35,12 @@ Owner role: `library-io` · Full instructions: [docs/agents/implementation/libra
   classes; ids are unique across classes. A record in `igbts` without source is
   `LibraryError::MissingSourceInList`.
 
+## Magnetic materials (P5-IO-02)
+
+- `MagneticMaterial` (`src/magnetics.rs`): Steinmetz parameters (SI: k in W/m³ with f in Hz,
+  B̂ in T) with the fit range (f, B̂, core temperature) and the same provenance rules as
+  `Switch`. Mapping: `steinmetz_params()`. Built-ins: `builtin_magnetic_materials()` /
+  `find_magnetic_material()`; only the generic `example-ferrite` (illustrative values). Not in
+  the library file format yet (a file version bump adds them when real materials arrive).
+
 Repository-wide rules: [AGENTS.md](../../AGENTS.md).
