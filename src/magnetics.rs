@@ -85,6 +85,23 @@ impl MagneticMaterial {
         Ok(())
     }
 
+    /// The fit range as the core's `jouleon_core::losses::SteinmetzFitRange` (for its
+    /// validity warnings): frequency and peak flux-density bounds as stored; no temperature
+    /// bounds, because the library states the single temperature `t_core` of the loss curves,
+    /// not a range (validated first).
+    pub fn core_fit_range(&self) -> Result<jouleon_core::losses::SteinmetzFitRange, LibraryError> {
+        self.validate()?;
+        let r = &self.fit_range;
+        Ok(jouleon_core::losses::SteinmetzFitRange {
+            f_min: Some(r.f_min),
+            f_max: Some(r.f_max),
+            b_peak_min: Some(r.b_peak_min),
+            b_peak_max: Some(r.b_peak_max),
+            t_min: None,
+            t_max: None,
+        })
+    }
+
     /// The core-loss parameters as `jouleon_core::losses::SteinmetzParams` (validated).
     pub fn steinmetz_params(&self) -> Result<SteinmetzParams, LibraryError> {
         self.validate()?;
