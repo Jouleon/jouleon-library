@@ -40,7 +40,7 @@ pub use heuristic::extract_candidate;
 pub use keys::{FieldKey, Group, KeySpec, Requirement};
 #[cfg(feature = "pdf")]
 pub use pdf::{extract_pages, MAX_PDF_BYTES};
-pub use propose::{propose, ProposalInput, ProposedCondition, ProposedField};
+pub use propose::{propose, ProposalInput, ProposedCondition, ProposedField, MAX_PROPOSED_FIELDS};
 
 use serde::{Deserialize, Serialize};
 
