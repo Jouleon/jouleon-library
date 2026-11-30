@@ -7,6 +7,7 @@
 
 use serde::{Deserialize, Serialize};
 
+use super::checks::cross_check;
 use super::keys::{FieldKey, Requirement};
 use super::units::{exponent_to_si, guess_dimension, scale};
 use super::{
@@ -115,6 +116,12 @@ pub fn propose(input: &ProposalInput) -> Result<DatasheetCandidate, DatasheetErr
         if f.page == 0 || f.quote.trim().is_empty() {
             return Err(DatasheetError::MissingProvenance { key });
         }
+        if !quote_contains_number(&f.quote, f.value) {
+            return Err(DatasheetError::ValueNotInQuote {
+                key,
+                value: f.value,
+            });
+        }
         let mut conditions = Vec::new();
         for c in &f.conditions {
             let (cdim, ce) = guess_dimension(&c.unit).ok_or_else(|| DatasheetError::BadUnit {
@@ -149,7 +156,7 @@ pub fn propose(input: &ProposalInput) -> Result<DatasheetCandidate, DatasheetErr
         });
     }
     fields.sort_by_key(|f| f.key);
-    Ok(DatasheetCandidate {
+    let candidate = DatasheetCandidate {
         device_kind: input.device_kind,
         part_number: input.part_number.clone(),
         manufacturer: input.manufacturer.clone(),
@@ -158,7 +165,70 @@ pub fn propose(input: &ProposalInput) -> Result<DatasheetCandidate, DatasheetErr
         revision: input.revision.clone(),
         fields,
         notes: Vec::new(),
-    })
+    };
+    // The assistant must re-read a value that fails a cross-check (lost prefix, two test
+    // points); the heuristic only notes them.
+    if let Some(finding) = cross_check(&candidate).into_iter().next() {
+        return Err(DatasheetError::CrossCheck {
+            key: finding.key,
+            message: finding.message,
+        });
+    }
+    Ok(candidate)
+}
+
+/// Numbers printed in `quote`, read two ways: with a comma between digits as decimal comma
+/// (`1,2` = 1.2) and as thousands separator (`1,200` = 1200). Thin, narrow and no-break
+/// spaces between digits are removed (`1 200` = 1200); signs are ignored.
+fn quote_numbers(quote: &str) -> Vec<f64> {
+    let chars: Vec<char> = quote.chars().collect();
+    let mut cleaned = String::new();
+    for (k, &c) in chars.iter().enumerate() {
+        let between_digits = k > 0
+            && chars[k - 1].is_ascii_digit()
+            && chars.get(k + 1).is_some_and(|n| n.is_ascii_digit());
+        if between_digits && matches!(c, '\u{2009}' | '\u{202f}' | '\u{a0}') {
+            continue;
+        }
+        cleaned.push(c);
+    }
+    let mut out = Vec::new();
+    for thousands in [false, true] {
+        let cs: Vec<char> = cleaned.chars().collect();
+        let mut s = String::new();
+        for (k, &c) in cs.iter().enumerate() {
+            if c == ',' && k > 0 && cs[k - 1].is_ascii_digit() {
+                let digits_after = cs[k + 1..]
+                    .iter()
+                    .take_while(|d| d.is_ascii_digit())
+                    .count();
+                if digits_after > 0 {
+                    if !thousands {
+                        s.push('.');
+                    } else if digits_after != 3 {
+                        s.push(' ');
+                    }
+                    continue;
+                }
+            }
+            s.push(c);
+        }
+        for token in s.split(|c: char| !(c.is_ascii_digit() || c == '.')) {
+            let token = token.trim_matches('.');
+            if let Ok(x) = token.parse::<f64>() {
+                out.push(x);
+            }
+        }
+    }
+    out
+}
+
+/// `true` if `value` (or its magnitude) is one of the numbers printed in `quote`.
+fn quote_contains_number(quote: &str, value: f64) -> bool {
+    let v = value.abs();
+    quote_numbers(quote)
+        .iter()
+        .any(|&x| (x - v).abs() <= 1e-12 * v.max(1e-300))
 }
 
 #[cfg(test)]
@@ -191,6 +261,70 @@ mod tests {
         assert_eq!(r.origin, Origin::Assistant);
         assert_eq!(r.conditions[0].unit_si, "°C");
         assert!((c.field(FieldKey::EOn).unwrap().value_si - 120e-6).abs() < 1e-18);
+    }
+
+    #[test]
+    fn value_must_be_printed_in_the_quote() {
+        assert!(quote_contains_number("RDS(on) – 45 60 mΩ", 45.0));
+        assert!(quote_contains_number("RDS(on) – 0,045 0,06 Ω", 0.045));
+        assert!(quote_contains_number("VDS 1\u{2009}200 V", 1200.0));
+        assert!(quote_contains_number("VDS 1,200 V", 1200.0));
+        assert!(quote_contains_number("Tj = −40 °C", -40.0));
+        assert!(!quote_contains_number("RDS(on) – 45 60 mΩ", 4.5));
+        assert!(!quote_contains_number("RDS(on) – 145 mΩ", 45.0));
+        let mut i = input();
+        i.fields[1].value = 125.0;
+        assert!(matches!(
+            propose(&i),
+            Err(DatasheetError::ValueNotInQuote { .. })
+        ));
+    }
+
+    #[test]
+    fn cross_checks_reject_lost_prefixes_and_two_test_points() {
+        let tp = |a: f64| {
+            vec![
+                ProposedCondition {
+                    symbol: "VDS".into(),
+                    value: 400.0,
+                    unit: "V".into(),
+                },
+                ProposedCondition {
+                    symbol: "ID".into(),
+                    value: a,
+                    unit: "A".into(),
+                },
+            ]
+        };
+        let mut i = input();
+        i.fields[1].conditions = tp(15.0);
+        propose(&i).unwrap(); // 120 µJ / (400 V · 15 A) = 20 ns
+        i.fields[1].unit = "mJ".into(); // m instead of µ: 20 µs > 10 µs
+        assert!(matches!(
+            propose(&i),
+            Err(DatasheetError::CrossCheck {
+                key: FieldKey::EOn,
+                ..
+            })
+        ));
+        let mut i = input();
+        i.fields[1].conditions = tp(15.0);
+        i.fields.push(ProposedField {
+            key: "e_off".into(),
+            value: 35.0,
+            unit: "µJ".into(),
+            page: 3,
+            quote: "Eoff VDS = 400 V, ID = 20 A – 35 – µJ".into(),
+            conditions: tp(20.0),
+            statistic: Statistic::Typ,
+        });
+        assert!(matches!(
+            propose(&i),
+            Err(DatasheetError::CrossCheck {
+                key: FieldKey::EOff,
+                ..
+            })
+        ));
     }
 
     #[test]

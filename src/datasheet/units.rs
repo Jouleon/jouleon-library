@@ -18,9 +18,9 @@ pub enum Dimension {
     Resistance,
     /// Charge in C. Spellings: `C` with prefixes (`nC`, `µC`, `uC`, `pC`).
     Charge,
-    /// Energy in J. Spellings: `J` with prefixes (`mJ`, `µJ`, `uJ`, `nJ`).
+    /// Energy in J. Spellings: `J` or `Ws` with prefixes (`mJ`, `µJ`, `uJ`, `nJ`, `mWs`).
     Energy,
-    /// Thermal resistance in K/W. Spellings: `K/W`, `°C/W`, `C/W` (no prefixes).
+    /// Thermal resistance in K/W. Spellings: `K/W`, `°C/W`, `C/W`, and `K/kW`, `°C/kW` (= 1e-3 K/W).
     ThermalResistance,
     /// Temperature in °C. Spelling: `°C` (also `ºC`, `C` after a degree sign was lost).
     Temperature,
@@ -111,9 +111,11 @@ pub fn exponent_to_si(unit: &str, dim: Dimension) -> Option<i32> {
                 prefixed(&u, &["C"])
             }
         }
-        Dimension::Energy => prefixed(&u, &["J"]),
+        // Ws = J (mWs = mJ).
+        Dimension::Energy => prefixed(&u, &["J", "Ws", "W\u{b7}s"]),
         Dimension::ThermalResistance => match u.as_str() {
             "K/W" | "\u{b0}C/W" | "C/W" => Some(0),
+            "K/kW" | "\u{b0}C/kW" => Some(-3),
             _ => None,
         },
         Dimension::Temperature => match u.as_str() {
@@ -217,6 +219,9 @@ mod tests {
             ("uJ", Dimension::Energy, 1e-6),
             ("mJ", Dimension::Energy, 1e-3),
             ("K/W", Dimension::ThermalResistance, 1.0),
+            ("K/kW", Dimension::ThermalResistance, 1e-3),
+            ("mWs", Dimension::Energy, 1e-3),
+            ("Ws", Dimension::Energy, 1.0),
             ("°C/W", Dimension::ThermalResistance, 1.0),
             ("kV", Dimension::Voltage, 1e3),
             ("mA", Dimension::Current, 1e-3),
@@ -237,6 +242,11 @@ mod tests {
         assert_eq!(to_si(120.0, "µJ", Dimension::Energy), Some(120e-6));
         assert_eq!(to_si(45.0, "mΩ", Dimension::Resistance), Some(0.045));
         assert_eq!(to_si(68.0, "nC", Dimension::Charge), Some(68e-9));
+        assert_eq!(
+            to_si(250.0, "K/kW", Dimension::ThermalResistance),
+            Some(0.25)
+        );
+        assert_eq!(to_si(9.5, "mWs", Dimension::Energy), Some(9.5e-3));
         assert_eq!(to_si(450.0, "nC", Dimension::Charge), Some(450e-9));
         assert!((to_si(0.78, "%/K", Dimension::PerKelvin).unwrap() - 0.0078).abs() < 1e-18);
         assert_eq!(to_si(100.0, "A/µs", Dimension::CurrentSlope), Some(1e8));

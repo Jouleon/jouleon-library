@@ -432,3 +432,43 @@ fn extractor_never_panics_on_odd_text() {
     assert!(c.fields.is_empty(), "{:?}", c.fields);
     let _ = relevant_excerpt(&pages, 50);
 }
+
+#[test]
+fn heuristic_notes_cross_check_findings_and_checklist_warns() {
+    // FIXTURE ONLY: a turn-on energy printed with a lost µ (25 J at 400 V / 15 A).
+    let pages = vec!["Turn-on energy Eon VDS = 400 V, ID = 15 A, Tj = 25 °C – 25 – J\n".to_owned()];
+    let c = extract_candidate(&pages);
+    let e = c.field(FieldKey::EOn).unwrap();
+    assert_eq!(e.value_si, 25.0);
+    assert!(
+        e.note.as_deref().unwrap().contains("E/(V·I)"),
+        "{:?}",
+        e.note
+    );
+    assert_eq!(c.notes.len(), 1);
+    let item = c
+        .checklist()
+        .into_iter()
+        .find(|i| i.key == FieldKey::EOn)
+        .unwrap();
+    assert_eq!(item.warnings.len(), 1);
+
+    // R_DS(on) from the max column: the checklist says the record expects typ.
+    let mut c = reviewed();
+    assert!(c
+        .checklist()
+        .iter()
+        .all(|i| i.key != FieldKey::RDsOn25 || i.warnings.is_empty()));
+    c.fields
+        .iter_mut()
+        .find(|f| f.key == FieldKey::RDsOn25)
+        .unwrap()
+        .statistic = Statistic::Max;
+    let w = c
+        .checklist()
+        .into_iter()
+        .find(|i| i.key == FieldKey::RDsOn25)
+        .unwrap()
+        .warnings;
+    assert!(w[0].contains("typical"), "{w:?}");
+}

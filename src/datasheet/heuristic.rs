@@ -20,6 +20,7 @@
 //! at the highest T_j for an IGBT (application-note practice); otherwise the first row.
 //! Every value is [`FieldStatus::Unconfirmed`] with page and quote; nothing is guessed.
 
+use super::checks::cross_check;
 use super::keys::{FieldKey, Requirement};
 use super::units::{exponent_to_si, guess_dimension, scale};
 use super::{
@@ -550,6 +551,15 @@ pub fn extract_candidate(pages: &[String]) -> DatasheetCandidate {
              E_off without the datasheet's separate values"
                 .into(),
         );
+    }
+    for finding in cross_check(&candidate) {
+        if let Some(f) = candidate.fields.iter_mut().find(|f| f.key == finding.key) {
+            f.note = Some(match f.note.take() {
+                Some(n) => format!("{n}; {}", finding.message),
+                None => finding.message.clone(),
+            });
+        }
+        candidate.notes.push(finding.message);
     }
     candidate
 }

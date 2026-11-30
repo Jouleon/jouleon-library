@@ -21,6 +21,7 @@
 //! Nothing in this module writes to a library; saving the confirmed record is the caller's job.
 //! Values are never invented: a key that is not found stays missing (AGENTS.md rule 9).
 
+mod checks;
 mod confirm;
 mod excerpt;
 #[cfg(all(test, feature = "pdf"))]
@@ -34,6 +35,7 @@ mod propose;
 mod tests;
 pub mod units;
 
+pub use checks::{cross_check, Finding, T_EQ_MAX, T_EQ_MIN, V_ON_MAX};
 pub use confirm::{confirm, ConfirmInput, LibraryRecord};
 pub use excerpt::relevant_excerpt;
 pub use heuristic::extract_candidate;
@@ -203,6 +205,10 @@ pub struct ChecklistItem {
     pub state: ChecklistState,
     /// Help text.
     pub hint: String,
+    /// Warnings for the reviewer: cross-check findings ([`cross_check`], e.g. a likely lost
+    /// unit prefix) and, for `r_ds_on_25`, a value that is not from the typical column.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub warnings: Vec<String>,
 }
 
 impl DatasheetCandidate {
@@ -244,6 +250,7 @@ impl DatasheetCandidate {
     /// order. This is the list the import dialog shows; [`confirm`] succeeds once every item
     /// with `required` or (`stored` and a value) is [`ChecklistState::Confirmed`].
     pub fn checklist(&self) -> Vec<ChecklistItem> {
+        let findings = cross_check(self);
         let mut items: Vec<ChecklistItem> = FieldKey::all()
             .filter(|k| k.spec().requirement(self.device_kind) != Requirement::NotApplicable)
             .map(|k| {
@@ -263,6 +270,7 @@ impl DatasheetCandidate {
                     needs_user_input: s.needs_user_input,
                     state,
                     hint: s.hint.to_owned(),
+                    warnings: checks::field_warnings(self, &findings, k),
                 }
             })
             .collect();
@@ -391,6 +399,21 @@ pub enum DatasheetError {
         /// Keys with a value that the user has not confirmed or edited.
         unconfirmed: Vec<FieldKey>,
     },
+    /// Values contradict each other in a way that points to a misread value (see
+    /// [`cross_check`]), e.g. a switching energy with a lost µ prefix.
+    CrossCheck {
+        /// The suspicious value.
+        key: FieldKey,
+        /// What is wrong.
+        message: String,
+    },
+    /// A proposed value does not occur in its quote.
+    ValueNotInQuote {
+        /// The key.
+        key: FieldKey,
+        /// The value as proposed (in the document unit).
+        value: f64,
+    },
     /// The values contradict each other or the metadata is incomplete.
     Inconsistent(String),
     /// The built record failed the library validation.
@@ -455,6 +478,12 @@ impl std::fmt::Display for DatasheetError {
                 }
                 Ok(())
             }
+            DatasheetError::CrossCheck { message, .. } => write!(f, "{message}"),
+            DatasheetError::ValueNotInQuote { key, value } => write!(
+                f,
+                "{key}: the number {value} does not occur in the quote; quote the line the value \
+                 is printed in"
+            ),
             DatasheetError::Inconsistent(m) => write!(f, "{m}"),
             DatasheetError::Library(e) => write!(f, "{e}"),
         }
