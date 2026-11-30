@@ -13,3 +13,12 @@ serde = { workspace = true }
 # Library file format (JSON). float_roundtrip makes f64 parsing exact so that
 # record -> JSON -> record is lossless.
 serde_json = { workspace = true, features = ["float_roundtrip"] }
+# PDF text extraction for the datasheet import (`datasheet::extract_pages`). MIT, pure Rust
+# (lopdf, no C code), builds for Android/iOS; optional so mobile/WASM builds can drop it.
+pdf-extract = { version = "0.12", optional = true, default-features = false }
+
+[features]
+default = ["pdf"]
+# Text extraction from PDF bytes. Without it, the candidate types, heuristic extractor and
+# `confirm` still work on page texts supplied by the caller.
+pdf = ["dep:pdf-extract"]
