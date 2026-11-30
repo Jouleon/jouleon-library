@@ -486,3 +486,26 @@ fn write_library_refuses_invalid_igbt_records() {
         })
     ));
 }
+
+#[test]
+fn record_lookup_and_is_empty_cover_both_device_classes() {
+    use jouleon_library::datasheet::LibraryRecord;
+    let empty = jouleon_library::Library::default();
+    assert!(empty.is_empty());
+    assert_eq!(empty.record("example-si-100v"), None);
+
+    let lib = jouleon_library::Library {
+        parts: vec![jouleon_library::find("example-si-100v").unwrap()],
+        igbts: vec![jouleon_library::find_igbt("example-igbt-1200v").unwrap()],
+    };
+    assert!(!lib.is_empty());
+    assert!(matches!(
+        lib.record("example-si-100v"),
+        Some(LibraryRecord::Mosfet(s)) if s == lib.parts[0]
+    ));
+    assert!(matches!(
+        lib.record("example-igbt-1200v"),
+        Some(LibraryRecord::Igbt(r)) if r == lib.igbts[0]
+    ));
+    assert_eq!(lib.record("example-gan-650v"), None);
+}

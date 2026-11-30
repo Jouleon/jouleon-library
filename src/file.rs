@@ -22,6 +22,7 @@
 //! Any change to the serialised shape bumps [`FORMAT_VERSION`] and adds a migration plus a test
 //! that reads a stored file of the previous version (`tests/data/`).
 
+use crate::datasheet::LibraryRecord;
 use crate::{validate_all, IgbtRecord, LibraryError, Switch};
 use serde::de::DeserializeOwned;
 use serde::Serialize;
@@ -40,6 +41,26 @@ pub struct Library {
     pub parts: Vec<Switch>,
     /// IGBT switch positions with antiparallel diode (file key `igbts`, format version ≥ 2).
     pub igbts: Vec<IgbtRecord>,
+}
+
+impl Library {
+    /// `true` when the library holds no record of any device class.
+    pub fn is_empty(&self) -> bool {
+        self.parts.is_empty() && self.igbts.is_empty()
+    }
+
+    /// The record with this id (MOSFET-like `parts` first, then `igbts`), cloned; `None` if
+    /// no record has it. Ids are unique across both lists in a validated library
+    /// ([`validate_library`]).
+    pub fn record(&self, id: &str) -> Option<LibraryRecord> {
+        if let Some(s) = self.parts.iter().find(|s| s.id == id) {
+            return Some(LibraryRecord::Mosfet(s.clone()));
+        }
+        self.igbts
+            .iter()
+            .find(|r| r.id == id)
+            .map(|r| LibraryRecord::Igbt(r.clone()))
+    }
 }
 
 #[derive(Serialize)]
