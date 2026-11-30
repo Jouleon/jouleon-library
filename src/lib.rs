@@ -14,7 +14,13 @@
 //! to the `jouleon-core` IGBT/diode loss parameters in [`igbt`]) and magnetic core materials
 //! ([`MagneticMaterial`], [`builtin_magnetic_materials`], [`find_magnetic_material`], mapped to
 //! `jouleon_core::losses::SteinmetzParams` in [`magnetics`]).
+//!
+//! Datasheet import ([`datasheet`]): PDF text per page (feature `pdf`, default on), a
+//! heuristic extractor and the assistant's proposals produce an unconfirmed
+//! [`datasheet::DatasheetCandidate`] with page and quote per value; [`datasheet::confirm`]
+//! builds a record only from values the user has confirmed.
 
+pub mod datasheet;
 mod error;
 pub mod file;
 pub mod igbt;
