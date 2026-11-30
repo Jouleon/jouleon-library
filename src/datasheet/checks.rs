@@ -7,8 +7,8 @@
 //!   the equivalent time t_eq = E/(V_test·I_test) is of the order of the switching times. Power
 //!   devices switch in ~1 ns (GaN) to a few µs (large IGBT modules with high R_G); the accepted
 //!   window is [`T_EQ_MIN`] … [`T_EQ_MAX`]. 25 µJ read as 25 J at 400 V / 15 A gives 4 ms and
-//!   fails; read as 25 nJ gives 4 ps and fails. E_rec uses the same bound with the diode's test
-//!   point.
+//!   fails; read as 25 nJ gives 4 ps and fails. E_rec uses only the upper bound with the
+//!   diode's test point (its capacitive part can be far below 1 ns).
 //! - **On-state resistance vs. current:** R_DS(on)·I must stay below [`V_ON_MAX`]; a 45 mΩ
 //!   part read as 45 Ω at 30 A would drop 1350 V.
 //! - **Shared test point:** E_on and E_off (and the `e_test_*` keys) must state the same test
@@ -21,12 +21,16 @@
 use super::keys::FieldKey;
 use super::{CandidateField, Condition, DatasheetCandidate, Statistic};
 
-/// Smallest accepted equivalent switching time E/(V·I) in s (1 ns).
-pub const T_EQ_MIN: f64 = 1e-9;
+/// Smallest accepted equivalent switching time E/(V·I) in s (0.1 ns). Fast GaN/SiC turn-off
+/// reaches t_eq ≈ 1 ns, so the bound sits a decade lower; a µ→n slip (×1e-3) still lands in the
+/// ps range. Not applied to E_rec, whose capacitive part (≈ Q_c/(2·I)) can be well below 1 ns.
+pub const T_EQ_MIN: f64 = 1e-10;
 /// Largest accepted equivalent switching time E/(V·I) in s (10 µs).
 pub const T_EQ_MAX: f64 = 1e-5;
-/// Largest accepted on-state voltage R_DS(on)·I in V.
-pub const V_ON_MAX: f64 = 10.0;
+/// Largest accepted on-state voltage R_DS(on)·I in V (40 V). I_D at T_C = 25 °C is thermally
+/// limited, V_on = √(P_tot·R_25/k) with k = R(150 °C)/R(25 °C) ≈ 2–2.6, which reaches ~15 V for
+/// high-voltage Si MOSFETs (R_25 = 3 Ω, P_tot = 200 W); a lost "m" multiplies V_on by 1000.
+pub const V_ON_MAX: f64 = 40.0;
 
 /// A finding of the cross-checks: the key it concerns and a message for the reviewer.
 #[derive(Debug, Clone, PartialEq)]
@@ -91,7 +95,8 @@ pub fn cross_check(c: &DatasheetCandidate) -> Vec<Finding> {
             continue;
         }
         let t_eq = f.value_si / (v * i);
-        if !(T_EQ_MIN..=T_EQ_MAX).contains(&t_eq) {
+        let t_min = if key == FieldKey::ERec { 0.0 } else { T_EQ_MIN };
+        if !(t_min..=T_EQ_MAX).contains(&t_eq) {
             out.push(Finding {
                 key,
                 message: format!(
@@ -243,6 +248,22 @@ mod tests {
     }
 
     #[test]
+    fn fast_devices_and_high_voltage_mosfets_pass() {
+        // Review L5/L6, fictional values. GaN turn-off: t_eq = 1 ns at 400 V / 15 A → 6 µJ.
+        let tp = || vec![cnd("VDS", 400.0, "V"), cnd("ID", 15.0, "A")];
+        assert!(cross_check(&c(vec![field(FieldKey::EOff, 6e-6, tp())])).is_empty());
+        // Capacitive E_rec of a SiC Schottky: Q_c/(2·I) = 30 nC/80 A = 0.375 ns at 400 V / 40 A → 6 µJ.
+        let tp_d = || vec![cnd("VR", 400.0, "V"), cnd("IF", 40.0, "A")];
+        assert!(cross_check(&c(vec![field(FieldKey::ERec, 6e-6, tp_d())])).is_empty());
+        // High-voltage Si MOSFET: R_25 = 3 Ω, I_D = 5.2 A → 15.6 V on-state drop.
+        let f = cross_check(&c(vec![
+            field(FieldKey::IDNom, 5.2, vec![]),
+            field(FieldKey::RDsOn25, 3.0, vec![]),
+        ]));
+        assert!(f.is_empty(), "{f:?}");
+    }
+
+    #[test]
     fn energy_prefix_errors_are_found() {
         // Fictional values: 400 V, 15 A → V·I = 6 kW. 120 µJ → 20 ns (fine).
         let tp = || vec![cnd("VDS", 400.0, "V"), cnd("ID", 15.0, "A")];
@@ -253,8 +274,9 @@ mod tests {
             assert_eq!(f.len(), 1, "{e}");
             assert_eq!(f[0].key, FieldKey::EOn);
         }
-        // Bounds: exactly 1 ns and 10 µs pass.
-        for t in [T_EQ_MIN, T_EQ_MAX] {
+        // Bounds are inclusive: 0.1 ns and 10 µs pass (1e-12 inside, against the rounding
+        // of t·6000/6000).
+        for t in [T_EQ_MIN * (1.0 + 1e-12), T_EQ_MAX * (1.0 - 1e-12)] {
             assert!(cross_check(&c(vec![field(FieldKey::EOn, t * 6000.0, tp())])).is_empty());
         }
     }
@@ -263,9 +285,9 @@ mod tests {
     fn on_state_prefix_and_test_point_mismatch_are_found() {
         let f = cross_check(&c(vec![
             field(FieldKey::IDNom, 30.0, vec![]),
-            field(FieldKey::RDsOn25, 0.45, vec![]),
+            field(FieldKey::RDsOn25, 4.5, vec![]),
         ]));
-        assert_eq!(f[0].key, FieldKey::RDsOn25); // 13.5 V
+        assert_eq!(f[0].key, FieldKey::RDsOn25); // 135 V (45 mΩ with a lost m)
         let f = cross_check(&c(vec![
             field(
                 FieldKey::EOn,
