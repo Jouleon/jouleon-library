@@ -35,7 +35,8 @@ pub use igbt::{
     DiodeChip, DiodeRecovery, IgbtChip, IgbtPackage, IgbtRecord, IgbtSwitching, LinearOnState,
 };
 pub use magnetics::{
-    builtin_magnetic_materials, find_magnetic_material, MagneticMaterial, SteinmetzFitRange,
+    builtin_magnetic_cores, builtin_magnetic_materials, find_magnetic_core, find_magnetic_material,
+    MagneticCore, MagneticMaterial, SteinmetzFitRange,
 };
 pub use provenance::{is_example_id, DatasheetRef, ExtractedBy, Source, EXAMPLE_ID_PREFIX};
 

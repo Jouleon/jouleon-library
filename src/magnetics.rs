@@ -9,7 +9,7 @@
 //! a datasheet source (title, manufacturer, revision, page or figure of the loss curves the fit
 //! was made from); never with guessed values.
 
-use jouleon_core::losses::SteinmetzParams;
+use jouleon_core::losses::{BsatPoint, CoreGeometry, DesignMaterial, SteinmetzParams};
 use serde::{Deserialize, Serialize};
 
 use crate::{builtin_example_source, validate_provenance, LibraryError, Source};
@@ -42,6 +42,14 @@ pub struct MagneticMaterial {
     pub steinmetz: SteinmetzParams,
     /// Frequency, flux-density and temperature range of the fit.
     pub fit_range: SteinmetzFitRange,
+    /// Initial relative permeability μ_r (dimensionless, finite, ≥ 1) for the magnetics
+    /// designer (`jouleon_core::losses::DesignMaterial`); optional, absent in older records.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub mu_r: Option<f64>,
+    /// Saturation flux density B_sat(T) in T over the core temperature in °C (temperatures
+    /// strictly increasing) for the designer; optional, empty in older records.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub b_sat: Vec<BsatPoint>,
     /// Where the values come from. Required; there is no default.
     pub source: Source,
 }
@@ -102,6 +110,32 @@ impl MagneticMaterial {
         })
     }
 
+    /// The material for the magnetics designer, `jouleon_core::losses::DesignMaterial`
+    /// (μ_r, B_sat(T), Steinmetz). [`LibraryError::MissingValue`] when μ_r or the B_sat table
+    /// is not stored (never guessed); [`LibraryError::InvalidValue`] for values out of range.
+    pub fn design_material(&self) -> Result<DesignMaterial, LibraryError> {
+        self.validate()?;
+        let missing = |field: &'static str| LibraryError::MissingValue {
+            id: self.id.clone(),
+            field,
+        };
+        let mu_r = self.mu_r.ok_or_else(|| missing("mu_r"))?;
+        if self.b_sat.is_empty() {
+            return Err(missing("b_sat"));
+        }
+        let m = DesignMaterial {
+            mu_r,
+            b_sat: self.b_sat.clone(),
+            steinmetz: self.steinmetz,
+        };
+        m.validate().map_err(|e| LibraryError::InvalidValue {
+            id: self.id.clone(),
+            field: "mu_r/b_sat",
+            message: e.to_string(),
+        })?;
+        Ok(m)
+    }
+
     /// The core-loss parameters as `jouleon_core::losses::SteinmetzParams` (validated).
     pub fn steinmetz_params(&self) -> Result<SteinmetzParams, LibraryError> {
         self.validate()?;
@@ -109,31 +143,79 @@ impl MagneticMaterial {
     }
 }
 
-/// The built-in magnetic materials (illustrative example values only).
+/// The built-in magnetic materials (illustrative example values only, **not** a fit or a
+/// datasheet of any real material).
 ///
 /// - `example-ferrite`: a generic MnZn power ferrite. k = 1.5 W/m³, α = 1.4, β = 2.5 (f in
 ///   Hz, B̂ in T) give P_v ≈ 47 kW/m³ at 100 kHz and 0.1 T; the values are chosen to be of the
-///   usual order of magnitude of power ferrites near 100 °C and are **not** a fit of any real
-///   material.
+///   usual order of magnitude of power ferrites near 100 °C. μ_r = 2000, B_sat = 0.49 T at
+///   25 °C falling to 0.39 T at 100 °C.
+/// - `example-powder`: a generic distributed-gap powder core material. μ_r = 60, B_sat = 1.0 T
+///   at 25 °C and 0.95 T at 100 °C, k = 50 W/m³, α = 1.1, β = 2.1 (P_v ≈ 126 kW/m³ at
+///   100 kHz and 0.1 T).
 pub fn builtin_magnetic_materials() -> Vec<MagneticMaterial> {
-    vec![MagneticMaterial {
-        id: "example-ferrite".into(),
-        description: "Generic MnZn power ferrite (example values, not a real material)".into(),
-        material_type: "MnZn ferrite".into(),
-        steinmetz: SteinmetzParams {
-            k: 1.5,
-            alpha: 1.4,
-            beta: 2.5,
+    vec![
+        MagneticMaterial {
+            id: "example-ferrite".into(),
+            description: "Generic MnZn power ferrite (example values, not a real material)".into(),
+            material_type: "MnZn ferrite".into(),
+            steinmetz: SteinmetzParams {
+                k: 1.5,
+                alpha: 1.4,
+                beta: 2.5,
+            },
+            fit_range: SteinmetzFitRange {
+                f_min: 20e3,
+                f_max: 500e3,
+                b_peak_min: 0.02,
+                b_peak_max: 0.3,
+                t_core: 100.0,
+            },
+            mu_r: Some(2000.0),
+            b_sat: vec![
+                BsatPoint {
+                    t: 25.0,
+                    b_sat: 0.49,
+                },
+                BsatPoint {
+                    t: 100.0,
+                    b_sat: 0.39,
+                },
+            ],
+            source: builtin_example_source(),
         },
-        fit_range: SteinmetzFitRange {
-            f_min: 20e3,
-            f_max: 500e3,
-            b_peak_min: 0.02,
-            b_peak_max: 0.3,
-            t_core: 100.0,
+        MagneticMaterial {
+            id: "example-powder".into(),
+            description: "Generic powder core material, distributed gap (example values, not a \
+                          real material)"
+                .into(),
+            material_type: "powder".into(),
+            steinmetz: SteinmetzParams {
+                k: 50.0,
+                alpha: 1.1,
+                beta: 2.1,
+            },
+            fit_range: SteinmetzFitRange {
+                f_min: 10e3,
+                f_max: 300e3,
+                b_peak_min: 0.01,
+                b_peak_max: 0.5,
+                t_core: 100.0,
+            },
+            mu_r: Some(60.0),
+            b_sat: vec![
+                BsatPoint {
+                    t: 25.0,
+                    b_sat: 1.0,
+                },
+                BsatPoint {
+                    t: 100.0,
+                    b_sat: 0.95,
+                },
+            ],
+            source: builtin_example_source(),
         },
-        source: builtin_example_source(),
-    }]
+    ]
 }
 
 /// Finds a magnetic material in the built-in library by id.
@@ -141,6 +223,97 @@ pub fn find_magnetic_material(id: &str) -> Option<MagneticMaterial> {
     builtin_magnetic_materials()
         .into_iter()
         .find(|m| m.id == id)
+}
+
+/// A magnetic core shape of the library: effective parameters and winding window (SI) for the
+/// magnetics designer (`jouleon_core::losses::CoreGeometry`).
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct MagneticCore {
+    /// Unique library id, e.g. `"example-toroid"`.
+    pub id: String,
+    /// Human readable description.
+    pub description: String,
+    /// Shape family, e.g. "toroid", "EE", "ETD", "PQ".
+    pub shape: String,
+    /// Effective parameters A_e (m²), l_e (m), V_e (m³), window A_w (m²), window height h_w
+    /// (m), mean length per turn (m) and surface area (m²); ranges as stated on
+    /// `CoreGeometry`.
+    pub geometry: CoreGeometry,
+    /// Where the values come from. Required; there is no default.
+    pub source: Source,
+}
+
+impl MagneticCore {
+    /// Returns `true` if this is a generic example core (source kind `example`).
+    pub fn is_example(&self) -> bool {
+        self.source.is_example()
+    }
+
+    /// Provenance rules of every record (see [`crate::Switch::validate`]) plus the ranges of
+    /// `CoreGeometry` ([`LibraryError::InvalidValue`]).
+    pub fn validate(&self) -> Result<(), LibraryError> {
+        validate_provenance(&self.id, &self.description, &self.source)?;
+        self.geometry
+            .validate()
+            .map_err(|e| LibraryError::InvalidValue {
+                id: self.id.clone(),
+                field: "geometry",
+                message: e.to_string(),
+            })
+    }
+
+    /// The geometry as `jouleon_core::losses::CoreGeometry` (validated).
+    pub fn core_geometry(&self) -> Result<CoreGeometry, LibraryError> {
+        self.validate()?;
+        Ok(self.geometry)
+    }
+}
+
+/// The built-in magnetic cores (generic shapes with illustrative dimensions, **not** a
+/// datasheet of any real part).
+///
+/// - `example-toroid`: toroid 27 mm × 14 mm × 11 mm (outer diameter, inner diameter, height);
+///   the values are `CoreGeometry::toroid(27e-3, 14e-3, 11e-3)` (IEC 60205 constants).
+/// - `example-ee-core`: a generic EE core pair, A_e = 83 mm², l_e = 74 mm, V_e = A_e·l_e,
+///   A_w = 170 mm², h_w = 20 mm, MLT = 56 mm, surface 50 cm².
+pub fn builtin_magnetic_cores() -> Vec<MagneticCore> {
+    vec![
+        MagneticCore {
+            id: "example-toroid".into(),
+            description: "Generic toroid 27 x 14 x 11 mm (example values, not a real part)".into(),
+            shape: "toroid".into(),
+            geometry: CoreGeometry {
+                a_e: 6.898_431_601_792_467e-5,
+                l_e: 0.059_995_397_211_934_56,
+                v_e: 4.138_741_440_889_010_5e-6,
+                a_w: 1.539_380_400_258_998_6e-4,
+                h_w: 0.043_982_297_150_257_1,
+                mlt: 0.035,
+                a_surface: 0.002_254_092_728_950_677,
+            },
+            source: builtin_example_source(),
+        },
+        MagneticCore {
+            id: "example-ee-core".into(),
+            description: "Generic EE core pair (example values, not a real part)".into(),
+            shape: "EE".into(),
+            geometry: CoreGeometry {
+                a_e: 83e-6,
+                l_e: 74e-3,
+                v_e: 83e-6 * 74e-3,
+                a_w: 170e-6,
+                h_w: 20e-3,
+                mlt: 56e-3,
+                a_surface: 5.0e-3,
+            },
+            source: builtin_example_source(),
+        },
+    ]
+}
+
+/// Finds a magnetic core in the built-in library by id.
+pub fn find_magnetic_core(id: &str) -> Option<MagneticCore> {
+    builtin_magnetic_cores().into_iter().find(|c| c.id == id)
 }
 
 #[cfg(test)]
@@ -221,6 +394,88 @@ mod tests {
             m.validate(),
             Err(LibraryError::ExampleDescriptionMissingMarker { .. })
         ));
+    }
+
+    #[test]
+    fn design_materials_map_and_missing_values_are_errors() {
+        for m in builtin_magnetic_materials() {
+            let d = m.design_material().unwrap();
+            assert_eq!(Some(d.mu_r), m.mu_r);
+            assert_eq!(d.b_sat, m.b_sat);
+            assert_eq!(d.steinmetz, m.steinmetz);
+        }
+        let mut m = find_magnetic_material("example-ferrite").unwrap();
+        m.b_sat.clear();
+        assert!(matches!(
+            m.design_material(),
+            Err(LibraryError::MissingValue { field: "b_sat", .. })
+        ));
+        m.mu_r = None;
+        assert!(matches!(
+            m.design_material(),
+            Err(LibraryError::MissingValue { field: "mu_r", .. })
+        ));
+        let mut m = find_magnetic_material("example-ferrite").unwrap();
+        m.mu_r = Some(0.5);
+        assert!(matches!(
+            m.design_material(),
+            Err(LibraryError::InvalidValue { .. })
+        ));
+    }
+
+    #[test]
+    fn older_records_without_design_fields_still_parse() {
+        let m = find_magnetic_material("example-ferrite").unwrap();
+        let mut v = serde_json::to_value(&m).unwrap();
+        let o = v.as_object_mut().unwrap();
+        o.remove("mu_r");
+        o.remove("b_sat");
+        let old: MagneticMaterial = serde_json::from_value(v).unwrap();
+        assert_eq!(old.mu_r, None);
+        assert!(old.b_sat.is_empty());
+        old.validate().unwrap();
+    }
+
+    #[test]
+    fn builtin_cores_are_valid_examples() {
+        let all = builtin_magnetic_cores();
+        for c in &all {
+            c.validate().unwrap();
+            c.core_geometry().unwrap();
+            assert!(c.is_example() && c.id.starts_with("example-"));
+            assert!(c.description.to_lowercase().contains("example"));
+            assert_eq!(all.iter().filter(|o| o.id == c.id).count(), 1);
+            assert!(find(&c.id).is_none() && find_igbt(&c.id).is_none());
+            assert!(find_magnetic_material(&c.id).is_none());
+        }
+        // The stored toroid equals the core's IEC 60205 toroid formula for its dimensions.
+        let t = find_magnetic_core("example-toroid").unwrap().geometry;
+        let g = CoreGeometry::toroid(27e-3, 14e-3, 11e-3).unwrap();
+        for (a, b) in [
+            (t.a_e, g.a_e),
+            (t.l_e, g.l_e),
+            (t.v_e, g.v_e),
+            (t.a_w, g.a_w),
+            (t.h_w, g.h_w),
+            (t.mlt, g.mlt),
+            (t.a_surface, g.a_surface),
+        ] {
+            assert!((a / b - 1.0).abs() < 1e-12, "{a} vs {b}");
+        }
+        let mut bad = find_magnetic_core("example-ee-core").unwrap();
+        bad.geometry.a_w = 0.0;
+        assert!(matches!(
+            bad.validate(),
+            Err(LibraryError::InvalidValue {
+                field: "geometry",
+                ..
+            })
+        ));
+        let mut c = find_magnetic_core("example-ee-core").unwrap();
+        let s = serde_json::to_string(&c).unwrap();
+        assert_eq!(serde_json::from_str::<MagneticCore>(&s).unwrap(), c);
+        c.id = "ee32".into();
+        assert!(c.validate().is_err());
     }
 
     #[test]
