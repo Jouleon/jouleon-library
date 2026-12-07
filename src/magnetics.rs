@@ -270,10 +270,11 @@ impl MagneticCore {
 
     /// Default of the designer's fringing switch for this shape: `false` for a toroid
     /// (shape "toroid", case-insensitive), `true` otherwise. McLyman's fringing factor
-    /// (`jouleon_core::losses::fringing_factor`) is derived for a discrete gap between the
-    /// window legs of a gapped E/U/pot core; a toroid is normally ungapped or has a
-    /// distributed gap (powder core), where that model does not apply (McLyman,
-    /// "Transformer and Inductor Design Handbook", 4th ed., ch. 8).
+    /// (`jouleon_core::losses::fringing_factor`) uses the window length G, which is not
+    /// defined for a toroid (`jouleon_core::losses::AirGap::fringing`, core module
+    /// documentation "Fringing factor"). With l_g = 0 the switch has no effect. For a cut
+    /// toroid F = 1 underestimates L and B̂, i.e. it is not conservative for saturation;
+    /// switch fringing on there only with a better G of your own.
     pub fn fringing_by_default(&self) -> bool {
         !self.shape.eq_ignore_ascii_case("toroid")
     }

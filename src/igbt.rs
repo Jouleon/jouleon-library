@@ -167,8 +167,9 @@ pub struct IgbtRecord {
     pub igbt: IgbtChip,
     /// Antiparallel diode data.
     pub diode: DiodeChip,
-    /// Maximum junction temperature T_vj,max in °C of IGBT and diode (absolute maximum
-    /// rating of the datasheet; since library format 3). Range: finite,
+    /// Maximum junction temperature in °C of IGBT and diode for continuous operation: the
+    /// datasheet's T_vj,op,max where it gives one (e.g. 150 °C for a module whose absolute
+    /// T_vj,max is 175 °C), else T_vj,max (since library format 3). Range: finite,
     /// −273.15 < T ≤ [`crate::T_J_MAX_LIMIT`]. `None`: not stated, no limit check.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub t_j_max: Option<f64>,
