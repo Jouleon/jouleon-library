@@ -2,7 +2,7 @@
 //!
 //! ```json
 //! {
-//!   "format_version": 2,
+//!   "format_version": 3,
 //!   "parts": [ { "id": "...", ..., "source": { "kind": "example" } } ],
 //!   "igbts": [ { "id": "...", "igbt": { ... }, "diode": { ... }, "source": { ... } } ]
 //! }
@@ -11,9 +11,12 @@
 //! Versions:
 //!
 //! - **1**: `parts` (MOSFET-like [`Switch`] records) only.
-//! - **2** (current): adds the optional list `igbts` ([`IgbtRecord`]). `parts` is unchanged.
+//! - **2**: adds the optional list `igbts` ([`IgbtRecord`]). `parts` is unchanged.
 //!   Migration v1 → v2: `igbts` is empty. An `igbts` key in a version-1 file is an error
 //!   ([`LibraryError::Parse`]): dropping it silently would lose sourced records on the next save.
+//! - **3** (current, v2.7.0): adds the optional field `t_j_max` (maximum junction temperature in
+//!   °C) to `parts` and `igbts` records. Migration v2 → v3: no record states a T_j,max (no
+//!   limit check until the user adds it).
 //!
 //! Reading is strict: `format_version` must be supported, every record must have a `source`, and
 //! all records must pass [`validate_library`]. Unknown extra fields are ignored (forward
@@ -29,7 +32,7 @@ use serde::Serialize;
 use serde_json::{Map, Value};
 
 /// Current library file format version (written by [`write_library`] / [`to_json`]).
-pub const FORMAT_VERSION: u32 = 2;
+pub const FORMAT_VERSION: u32 = 3;
 
 /// Oldest format version that can still be read (migrated on load).
 const OLDEST_READABLE_VERSION: u64 = 1;

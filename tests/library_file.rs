@@ -245,11 +245,36 @@ fn v2() -> Value {
 }
 
 #[test]
-fn current_format_version_is_2() {
-    assert_eq!(FORMAT_VERSION, 2);
+fn current_format_version_is_3() {
+    assert_eq!(FORMAT_VERSION, 3);
     let out: Value = serde_json::from_str(&to_json(&builtin()).unwrap()).unwrap();
-    assert_eq!(out["format_version"], json!(2));
+    assert_eq!(out["format_version"], json!(3));
     assert_eq!(out["igbts"], json!([]));
+    // Version 3 adds t_j_max; the built-in examples state one.
+    assert_eq!(out["parts"][0]["t_j_max"], json!(175.0));
+}
+
+#[test]
+fn stored_v2_file_migrates_to_v3_without_t_j_max() {
+    let lib = read_library(V2).unwrap();
+    assert!(!lib.parts.is_empty() || !lib.igbts.is_empty());
+    assert!(lib.parts.iter().all(|p| p.t_j_max.is_none()));
+    assert!(lib.igbts.iter().all(|r| r.t_j_max.is_none()));
+    let written = write_library(&lib).unwrap();
+    assert!(written.contains("\"format_version\": 3"));
+    assert!(!written.contains("t_j_max"));
+    assert_eq!(read_library(&written).unwrap(), lib);
+}
+
+#[test]
+fn t_j_max_range_is_checked() {
+    let mut parts = builtin();
+    for bad in [f64::NAN, -300.0, 501.0] {
+        parts[0].t_j_max = Some(bad);
+        assert!(to_json(&parts).is_err(), "{bad}");
+    }
+    parts[0].t_j_max = Some(500.0);
+    assert!(to_json(&parts).is_ok());
 }
 
 #[test]
@@ -257,9 +282,9 @@ fn stored_v1_file_migrates_to_v2() {
     let lib = read_library(V1).unwrap();
     assert_eq!(lib.parts, from_json(V1).unwrap());
     assert!(lib.igbts.is_empty());
-    // Re-written as v2 and read back unchanged.
+    // Re-written in the current version and read back unchanged.
     let written = write_library(&lib).unwrap();
-    assert!(written.contains("\"format_version\": 2"));
+    assert!(written.contains("\"format_version\": 3"));
     assert_eq!(read_library(&written).unwrap(), lib);
 }
 

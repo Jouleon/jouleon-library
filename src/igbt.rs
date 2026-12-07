@@ -167,6 +167,11 @@ pub struct IgbtRecord {
     pub igbt: IgbtChip,
     /// Antiparallel diode data.
     pub diode: DiodeChip,
+    /// Maximum junction temperature T_vj,max in °C of IGBT and diode (absolute maximum
+    /// rating of the datasheet; since library format 3). Range: finite,
+    /// −273.15 < T ≤ [`crate::T_J_MAX_LIMIT`]. `None`: not stated, no limit check.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub t_j_max: Option<f64>,
     /// Where the values of this record come from. Required; there is no default.
     pub source: Source,
 }
@@ -198,6 +203,7 @@ impl IgbtRecord {
     /// resistances finite and ≥ 0.
     pub fn validate(&self) -> Result<(), LibraryError> {
         validate_provenance(&self.id, &self.description, &self.source)?;
+        crate::validate_t_j_max(&self.id, self.t_j_max)?;
         for (field, x) in [("v_ces_max", self.v_ces_max), ("i_c_nom", self.i_c_nom)] {
             if !(x.is_finite() && x > 0.0) {
                 return Err(self.invalid(field, format!("must be finite and > 0, got {x}")));
