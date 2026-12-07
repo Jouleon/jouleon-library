@@ -172,6 +172,8 @@ pub fn confirm(
                 v_ref: v(FieldKey::ETestVoltage),
             },
             z_th_jc: foster(FieldKey::RThJc, FieldKey::TauThJc),
+            // T_j,max is not extracted from datasheets yet; the user can add it to the record.
+            t_j_max: None,
             source,
         }),
         DeviceKind::Igbt => {
@@ -234,6 +236,7 @@ pub fn confirm(
                     e_rec_table: None,
                     z_th_jc: foster(FieldKey::RThJcDiode, FieldKey::TauThJcDiode),
                 },
+                t_j_max: None,
                 source,
             })
         }

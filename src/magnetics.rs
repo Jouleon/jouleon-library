@@ -267,6 +267,17 @@ impl MagneticCore {
         self.validate()?;
         Ok(self.geometry)
     }
+
+    /// Default of the designer's fringing switch for this shape: `false` for a toroid
+    /// (shape "toroid", case-insensitive), `true` otherwise. McLyman's fringing factor
+    /// (`jouleon_core::losses::fringing_factor`) uses the window length G, which is not
+    /// defined for a toroid (`jouleon_core::losses::AirGap::fringing`, core module
+    /// documentation "Fringing factor"). With l_g = 0 the switch has no effect. For a cut
+    /// toroid F = 1 underestimates L and B̂, i.e. it is not conservative for saturation;
+    /// switch fringing on there only with a better G of your own.
+    pub fn fringing_by_default(&self) -> bool {
+        !self.shape.eq_ignore_ascii_case("toroid")
+    }
 }
 
 /// The built-in magnetic cores (generic shapes with illustrative dimensions, **not** a
@@ -487,5 +498,19 @@ mod tests {
         let mut v: serde_json::Value = serde_json::from_str(&s).unwrap();
         v.as_object_mut().unwrap().remove("source");
         assert!(serde_json::from_value::<MagneticMaterial>(v).is_err());
+    }
+
+    #[test]
+    fn toroid_has_no_fringing_by_default() {
+        let cores = builtin_magnetic_cores();
+        let by = |id: &str| {
+            cores
+                .iter()
+                .find(|c| c.id == id)
+                .unwrap()
+                .fringing_by_default()
+        };
+        assert!(!by("example-toroid"));
+        assert!(by("example-ee-core"));
     }
 }

@@ -59,6 +59,12 @@ pub struct Switch {
     pub electrical: MosfetParams,
     /// Junction to case thermal model (R in K/W, tau in s).
     pub z_th_jc: Foster,
+    /// Maximum junction temperature T_j,max in °C (absolute maximum rating of the datasheet;
+    /// since library format 3). Range: finite, −273.15 < T_j,max ≤ 500 °C. `None`: not
+    /// stated, no limit check. Results warn when T_j exceeds it
+    /// (`jouleon_core::losses::junction_temperature_warning`).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub t_j_max: Option<f64>,
     /// Where the values of this record come from. Required; there is no default.
     pub source: Source,
 }
@@ -78,7 +84,31 @@ impl Switch {
     /// - for [`Source::Datasheet`], title, manufacturer, revision and page are not blank, and an
     ///   AI import names its reviewer.
     pub fn validate(&self) -> Result<(), LibraryError> {
-        validate_provenance(&self.id, &self.description, &self.source)
+        validate_provenance(&self.id, &self.description, &self.source)?;
+        validate_t_j_max(&self.id, self.t_j_max)
+    }
+}
+
+/// Highest accepted maximum junction temperature in °C: above every semiconductor rating in
+/// use (SiC dies are rated ≤ 200 °C, packages lower), so a larger value is a unit error
+/// (e.g. kelvin entered as °C would still pass; 500 catches mK or K·10 slips).
+pub const T_J_MAX_LIMIT: f64 = 500.0;
+
+/// Checks an optional maximum junction temperature in °C: finite and −273.15 < T ≤
+/// [`T_J_MAX_LIMIT`].
+pub(crate) fn validate_t_j_max(id: &str, t_j_max: Option<f64>) -> Result<(), LibraryError> {
+    match t_j_max {
+        Some(t) if !(t.is_finite() && t > -273.15 && t <= T_J_MAX_LIMIT) => {
+            Err(LibraryError::InvalidValue {
+                id: id.to_owned(),
+                field: "t_j_max",
+                message: format!(
+                    "maximum junction temperature {t} °C must be finite, above -273.15 °C and \
+                     at most {T_J_MAX_LIMIT} °C"
+                ),
+            })
+        }
+        _ => Ok(()),
     }
 }
 
@@ -160,7 +190,9 @@ fn builtin_example_source() -> Source {
     }
 }
 
-/// The built-in example library.
+/// The built-in example library. The maximum junction temperatures (`t_j_max`) are example
+/// values of the usual rating of each technology (175 °C for Si and SiC MOSFETs, 150 °C for
+/// GaN HEMTs), not taken from any datasheet.
 pub fn builtin() -> Vec<Switch> {
     vec![
         Switch {
@@ -182,6 +214,7 @@ pub fn builtin() -> Vec<Switch> {
                     FosterElement { r: 0.35, tau: 5e-3 },
                 ],
             },
+            t_j_max: Some(175.0),
             source: builtin_example_source(),
         },
         Switch {
@@ -203,6 +236,7 @@ pub fn builtin() -> Vec<Switch> {
                     FosterElement { r: 0.25, tau: 1e-2 },
                 ],
             },
+            t_j_max: Some(175.0),
             source: builtin_example_source(),
         },
         Switch {
@@ -224,6 +258,7 @@ pub fn builtin() -> Vec<Switch> {
                     FosterElement { r: 0.40, tau: 3e-3 },
                 ],
             },
+            t_j_max: Some(150.0),
             source: builtin_example_source(),
         },
     ]
@@ -244,6 +279,9 @@ pub fn find(id: &str) -> Option<Switch> {
 ///   Power Semiconductors*, 2nd ed., 2015, section 3.3) and sampled E_on/E_off tables that follow
 ///   the same scaling law at the grid points (same values as the generic example in the
 ///   `jouleon_core::losses::igbt` unit tests).
+///
+/// Maximum junction temperatures (`t_j_max`, example values, not from a datasheet): 150 °C for
+/// the module position, 175 °C for the discrete.
 pub fn builtin_igbts() -> Vec<IgbtRecord> {
     vec![
         IgbtRecord {
@@ -301,6 +339,7 @@ pub fn builtin_igbts() -> Vec<IgbtRecord> {
                     ],
                 },
             },
+            t_j_max: Some(150.0),
             source: builtin_example_source(),
         },
         IgbtRecord {
@@ -390,6 +429,7 @@ pub fn builtin_igbts() -> Vec<IgbtRecord> {
                     ],
                 },
             },
+            t_j_max: Some(175.0),
             source: builtin_example_source(),
         },
     ]
