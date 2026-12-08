@@ -9,7 +9,10 @@
 //! a datasheet source (title, manufacturer, revision, page or figure of the loss curves the fit
 //! was made from); never with guessed values.
 
-use jouleon_core::losses::{BsatPoint, CoreGeometry, DesignMaterial, SteinmetzParams};
+use jouleon_core::losses::{
+    BsatPoint, CoreGeometry, DcBiasLossFactor, DesignMaterial, PermeabilityBias, SteinmetzParams,
+    SteinmetzTemperature,
+};
 use serde::{Deserialize, Serialize};
 
 use crate::{builtin_example_source, validate_provenance, LibraryError, Source};
@@ -50,6 +53,16 @@ pub struct MagneticMaterial {
     /// strictly increasing) for the designer; optional, empty in older records.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub b_sat: Vec<BsatPoint>,
+    /// Roll-off of the permeability with the DC field strength (H in A/m); optional.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub mu_bias: Option<PermeabilityBias>,
+    /// Temperature factor c_T(T) of the core loss (T in °C, c_T = 1 at `fit_range.t_core`);
+    /// optional.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub steinmetz_t: Option<SteinmetzTemperature>,
+    /// Measured core-loss factor over the DC field strength (H in A/m); optional.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub bias_loss: Option<DcBiasLossFactor>,
     /// Where the values come from. Required; there is no default.
     pub source: Source,
 }
@@ -73,6 +86,16 @@ impl MagneticMaterial {
         self.steinmetz
             .validate()
             .map_err(|e| bad("steinmetz", e.to_string()))?;
+        if let Some(b) = &self.mu_bias {
+            b.validate().map_err(|e| bad("mu_bias", e.to_string()))?;
+        }
+        if let Some(st) = &self.steinmetz_t {
+            st.validate()
+                .map_err(|e| bad("steinmetz_t", e.to_string()))?;
+        }
+        if let Some(k) = &self.bias_loss {
+            k.validate().map_err(|e| bad("bias_loss", e.to_string()))?;
+        }
         let r = &self.fit_range;
         let ok = r.f_min.is_finite()
             && r.f_min > 0.0
@@ -127,6 +150,9 @@ impl MagneticMaterial {
             mu_r,
             b_sat: self.b_sat.clone(),
             steinmetz: self.steinmetz,
+            mu_bias: self.mu_bias.clone(),
+            steinmetz_t: self.steinmetz_t,
+            bias_loss: self.bias_loss.clone(),
         };
         m.validate().map_err(|e| LibraryError::InvalidValue {
             id: self.id.clone(),
@@ -152,8 +178,48 @@ impl MagneticMaterial {
 ///   25 °C falling to 0.39 T at 100 °C.
 /// - `example-powder`: a generic distributed-gap powder core material. μ_r = 60, B_sat = 1.0 T
 ///   at 25 °C and 0.95 T at 100 °C, k = 50 W/m³, α = 1.1, β = 2.1 (P_v ≈ 126 kW/m³ at
-///   100 kHz and 0.1 T).
+///   100 kHz and 0.1 T). Linear (no roll-off), so existing designs keep their values.
+/// - `example-ferrite-thermal` (since v2.10.0): `example-ferrite` plus a core-loss temperature
+///   factor c_T = 2 − 0.02·T + 1e-4·T² = 1 + 1e-4·(T − 100 °C)² (the ct0/ct1/ct2 form of the
+///   Ferroxcube data handbook with a generic loss minimum at the fit temperature 100 °C:
+///   c_T = 1.5625 at 25 °C, 1.04 at 120 °C) and a DC-bias loss factor 1, 1.3, 1.8, 2.6 at
+///   H_dc = 0, 25, 50, 100 A/m (the rising shape of the Steinmetz premagnetisation graph of
+///   Mühlethaler et al., IEEE TPEL 27(2) 2012; illustrative numbers).
+/// - `example-powder-rolloff` (since v2.10.0): `example-powder` with the permeability roll-off
+///   μ/μ_r = 1/(1 + (H/8000 A/m)²): the form `%μ = 1/(a + b·H^c)` of powder-core catalogue fits
+///   (e.g. Magnetics Inc.) with half the permeability at 8 kA/m (≈ 100 Oe, the usual order
+///   for μ = 60 powder); its curve B(H) = μ0·60·8000 A/m·atan(H/8000 A/m) tends to 0.95 T, consistent with the stored B_sat.
 pub fn builtin_magnetic_materials() -> Vec<MagneticMaterial> {
+    let mut v = base_magnetic_materials();
+    let mut ferrite = v[0].clone();
+    ferrite.id = "example-ferrite-thermal".into();
+    ferrite.description = "Generic MnZn power ferrite with core-loss temperature and DC-bias \
+                           factors (example values, not a real material)"
+        .into();
+    ferrite.steinmetz_t = Some(SteinmetzTemperature {
+        ct0: 2.0,
+        ct1: 0.02,
+        ct2: 1e-4,
+    });
+    ferrite.bias_loss = Some(DcBiasLossFactor {
+        h_dc: vec![0.0, 25.0, 50.0, 100.0],
+        factor: vec![1.0, 1.3, 1.8, 2.6],
+    });
+    let mut powder = v[1].clone();
+    powder.id = "example-powder-rolloff".into();
+    powder.description = "Generic powder core material with permeability roll-off under DC \
+                          bias (example values, not a real material)"
+        .into();
+    powder.mu_bias = Some(PermeabilityBias::Rolloff {
+        h_half: 8000.0,
+        exponent: 2.0,
+    });
+    v.push(ferrite);
+    v.push(powder);
+    v
+}
+
+fn base_magnetic_materials() -> Vec<MagneticMaterial> {
     vec![
         MagneticMaterial {
             id: "example-ferrite".into(),
@@ -182,6 +248,9 @@ pub fn builtin_magnetic_materials() -> Vec<MagneticMaterial> {
                     b_sat: 0.39,
                 },
             ],
+            mu_bias: None,
+            steinmetz_t: None,
+            bias_loss: None,
             source: builtin_example_source(),
         },
         MagneticMaterial {
@@ -213,6 +282,9 @@ pub fn builtin_magnetic_materials() -> Vec<MagneticMaterial> {
                     b_sat: 0.95,
                 },
             ],
+            mu_bias: None,
+            steinmetz_t: None,
+            bias_loss: None,
             source: builtin_example_source(),
         },
     ]
