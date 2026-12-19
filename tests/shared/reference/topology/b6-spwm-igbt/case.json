@@ -1,0 +1,35 @@
+{
+  "id": "topology/b6-spwm-igbt",
+  "description": "B6 inverter with sinusoidal PWM, 600 V DC link, 100 A peak phase current, m = 0.9, cos phi = 0.85, 10 kHz, generic example IGBT/diode at a fixed junction temperature (no temperature coefficient). Per-device conduction and switching losses from the standard application-note formulas; total = 6·(IGBT + diode).",
+  "source": "literature: standard sine-PWM averaging formulas (catalogue row topology/b6-spwm-igbt), derivation in README.md, oracle.py",
+  "status": "active",
+  "tool": "b6_losses",
+  "input": {
+    "v_dc": 600,
+    "i_peak": 100,
+    "m": 0.9,
+    "cos_phi": 0.85,
+    "f_sw": 10000.0,
+    "t_j": 125,
+    "device": {
+      "id": "example-igbt-1200v",
+      "u_ce0": 0.8,
+      "r_ce": 0.008,
+      "u_f0": 0.9,
+      "r_f": 0.006,
+      "e_on_ref": 0.006,
+      "e_off_ref": 0.008,
+      "e_rec_ref": 0.004,
+      "i_ref": 150.0,
+      "v_ref": 600.0
+    }
+  },
+  "expected": [
+    { "path": "/igbt/conduction_w", "value": 36.87591712550096, "rel_tol": 1e-9 },
+    { "path": "/igbt/switching_w", "value": 29.708922710487133, "rel_tol": 1e-9 },
+    { "path": "/diode/conduction_w", "value": 8.347553619658582, "rel_tol": 1e-9 },
+    { "path": "/diode/reverse_recovery_w", "value": 8.488263631567753, "rel_tol": 1e-9 },
+    { "path": "/total_w", "value": 500.52394252328656, "rel_tol": 1e-9 }
+  ],
+  "slow": false
+}

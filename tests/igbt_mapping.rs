@@ -10,7 +10,7 @@ use jouleon_core::losses::{EnergyScaling, IgbtParams};
 use jouleon_library::{find_igbt, read_library, IgbtRecord};
 use serde_json::Value;
 
-const B6_CASE: &str = include_str!("../../../tests/reference/topology/b6-spwm-igbt/case.json");
+const B6_CASE: &str = include_str!("shared/reference/topology/b6-spwm-igbt/case.json");
 
 fn rel_close(actual: f64, expected: f64, rel: f64) -> bool {
     (actual - expected).abs() <= rel * expected.abs()
