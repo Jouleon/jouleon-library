@@ -1,21 +1,25 @@
 [package]
 name = "jouleon-library"
 description = "Jouleon component library (semiconductors, thermal models)"
-version.workspace = true
-edition.workspace = true
-license.workspace = true
-repository.workspace = true
-rust-version.workspace = true
+version = "3.0.0"
+edition = "2021"
+license = "AGPL-3.0-or-later"
+repository = "https://github.com/jouleon/jouleon-library"
+homepage = "https://github.com/jouleon/jouleon"
+rust-version = "1.95"
 readme = "README.md"
 keywords = ["power-electronics", "components", "mosfet", "igbt", "datasheet"]
 categories = ["science", "simulation"]
 
 [dependencies]
-jouleon-core = { workspace = true }
-serde = { workspace = true }
+# Git tag of the public repo (stage A of the multi-repo plan); the `version` makes the switch
+# to crates.io (stage B) a one-line change. Local work across repos: `[patch]` written by
+# `scripts/workspace.sh` in the umbrella repo jouleon/jouleon.
+jouleon-core = { git = "https://github.com/jouleon/jouleon-core", tag = "v3.0.0", version = "3.0.0" }
+serde = { version = "1", features = ["derive"] }
 # Library file format (JSON). float_roundtrip makes f64 parsing exact so that
 # record -> JSON -> record is lossless.
-serde_json = { workspace = true, features = ["float_roundtrip"] }
+serde_json = { version = "1", features = ["float_roundtrip"] }
 # PDF text extraction for the datasheet import (`datasheet::extract_pages`). MIT, pure Rust
 # (lopdf, no C code), builds for Android/iOS; optional so mobile/WASM builds can drop it.
 pdf-extract = { version = "0.12", optional = true, default-features = false }
