@@ -4,6 +4,17 @@ All notable changes to `jouleon-library` are listed here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the crate follows
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [3.1.0] - 2026-12-20
+
+### Added
+
+- Library format 4: record files, one record per file, for the library of a Git workspace
+  (`write_record`, `read_record`, `record_file_name`, `library_record_files`,
+  `library_from_record_files`; Git support G1, jouleon/jouleon#352). The single library file
+  keeps its shape and is written as version 4.
+- Module `merge`: JSON diff and three-way merge by meaning (objects by key, arrays of objects by
+  id, other values whole), with conflicts and resolutions (G2, jouleon/jouleon#353).
+
 ## [3.0.0] - 2026-12-19
 
 ### Changed
