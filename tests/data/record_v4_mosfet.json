@@ -1,0 +1,32 @@
+{
+  "format_version": 4,
+  "kind": "mosfet",
+  "id": "example-fixture-si-60v",
+  "description": "Generic 60 V silicon MOSFET (example values, test fixture)",
+  "technology": "Si MOSFET",
+  "v_ds_max": 60.0,
+  "electrical": {
+    "r_ds_on_25": 0.003,
+    "r_ds_on_tc": 0.006,
+    "e_on_ref": 0.00003,
+    "e_off_ref": 0.00002,
+    "i_ref": 40.0,
+    "v_ref": 30.0
+  },
+  "z_th_jc": {
+    "elements": [
+      {
+        "r": 0.2,
+        "tau": 0.0003
+      },
+      {
+        "r": 0.3,
+        "tau": 0.004
+      }
+    ]
+  },
+  "source": {
+    "kind": "example",
+    "note": "Illustrative values for tests."
+  }
+}
