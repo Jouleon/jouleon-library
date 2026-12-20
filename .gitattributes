@@ -1,0 +1,3 @@
+# Stored test files are compared byte for byte (canonical record files end in LF), so
+# Windows checkouts must not convert line endings.
+* text=auto eol=lf
