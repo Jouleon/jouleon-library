@@ -1,7 +1,7 @@
 [package]
 name = "jouleon-library"
 description = "Jouleon component library (semiconductors, thermal models)"
-version = "3.1.0"
+version = "3.1.1"
 edition = "2021"
 license = "AGPL-3.0-or-later"
 repository = "https://github.com/jouleon/jouleon-library"
@@ -15,7 +15,7 @@ categories = ["science", "simulation"]
 # Git tag of the public repo (stage A of the multi-repo plan); the `version` makes the switch
 # to crates.io (stage B) a one-line change. Local work across repos: `[patch]` written by
 # `scripts/workspace.sh` in the umbrella repo jouleon/jouleon.
-jouleon-core = { git = "https://github.com/jouleon/jouleon-core", tag = "v3.0.0", version = "3.0.0" }
+jouleon-core = { git = "https://github.com/jouleon/jouleon-core", tag = "v3.1.0", version = "3.1.0" }
 serde = { version = "1", features = ["derive"] }
 # Library file format (JSON). float_roundtrip makes f64 parsing exact so that
 # record -> JSON -> record is lossless.
