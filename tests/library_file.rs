@@ -245,10 +245,12 @@ fn v2() -> Value {
 }
 
 #[test]
-fn current_format_version_is_3() {
-    assert_eq!(FORMAT_VERSION, 3);
+fn current_format_version_is_4() {
+    // Version 4 adds the record files (tests/record_files.rs); the single file keeps the
+    // version-3 shape.
+    assert_eq!(FORMAT_VERSION, 4);
     let out: Value = serde_json::from_str(&to_json(&builtin()).unwrap()).unwrap();
-    assert_eq!(out["format_version"], json!(3));
+    assert_eq!(out["format_version"], json!(4));
     assert_eq!(out["igbts"], json!([]));
     // Version 3 adds t_j_max; the built-in examples state one.
     assert_eq!(out["parts"][0]["t_j_max"], json!(175.0));
@@ -261,7 +263,7 @@ fn stored_v2_file_migrates_to_v3_without_t_j_max() {
     assert!(lib.parts.iter().all(|p| p.t_j_max.is_none()));
     assert!(lib.igbts.iter().all(|r| r.t_j_max.is_none()));
     let written = write_library(&lib).unwrap();
-    assert!(written.contains("\"format_version\": 3"));
+    assert!(written.contains("\"format_version\": 4"));
     assert!(!written.contains("t_j_max"));
     assert_eq!(read_library(&written).unwrap(), lib);
 }
@@ -284,7 +286,7 @@ fn stored_v1_file_migrates_to_v2() {
     assert!(lib.igbts.is_empty());
     // Re-written in the current version and read back unchanged.
     let written = write_library(&lib).unwrap();
-    assert!(written.contains("\"format_version\": 3"));
+    assert!(written.contains("\"format_version\": 4"));
     assert_eq!(read_library(&written).unwrap(), lib);
 }
 

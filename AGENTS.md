@@ -14,8 +14,8 @@ Owner role: `library-io` · Full instructions: [docs/agents/implementation/libra
 - `Switch::validate` / `validate_all`: `example-*` ids (case-insensitive) must use
   `Source::Example` and say "example" in the description; `Source::Example` requires an
   `example-*` id; datasheet fields must not be blank; ids are unique.
-- `from_json` / `to_json` (`src/file.rs`): library file with `format_version` (currently 2,
-  see below). A part without `source` is `LibraryError::MissingSource`. Shape changes bump the
+- `from_json` / `to_json` (`src/file.rs`): library file with `format_version` (currently 4,
+  see below and the version list in `src/file.rs`). A part without `source` is `LibraryError::MissingSource`. Shape changes bump the
   version and add a migration test against a stored file in `tests/data/`.
 
 ## IGBT records (P1-LIB-02)
@@ -49,5 +49,17 @@ Owner role: `library-io` · Full instructions: [docs/agents/implementation/libra
   `MagneticCore` (`CoreGeometry` + provenance), `builtin_magnetic_cores()` /
   `find_magnetic_core()`: `example-toroid` (equal to `CoreGeometry::toroid(27, 14, 11 mm)`,
   tested) and `example-ee-core`.
+
+## Record files and semantic merge (Git support G1/G2, jouleon/jouleon#352, #353)
+
+- Library format 4 adds the record file (`write_record` / `read_record`): one record per file
+  (`library/parts/<id>.json` of a Git workspace, name from `record_file_name`),
+  `{"format_version": 4, "kind": "mosfet" | "igbt", ...}`. Canonical: same record, same
+  bytes; one changed value, one changed line (`tests/record_files.rs`, stored files in
+  `tests/data/record_v4_*.json`). `library_record_files` / `library_from_record_files` split and
+  join a whole library.
+- `merge` (`src/merge.rs`): JSON diff and three-way merge by meaning (objects by key, arrays of
+  objects by `id`/`name`/`part`, everything else as one value). Used by `jouleon-io` for project
+  files and by `jouleon-vcs`. Never computes a value; property tests in `tests/merge_props.rs`.
 
 Repository-wide rules: [AGENTS.md](https://github.com/jouleon/jouleon/blob/main/AGENTS.md).

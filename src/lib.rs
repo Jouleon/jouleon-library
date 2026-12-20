@@ -25,11 +25,14 @@ mod error;
 pub mod file;
 pub mod igbt;
 pub mod magnetics;
+pub mod merge;
 pub mod provenance;
 
 pub use error::LibraryError;
 pub use file::{
-    from_json, read_library, to_json, validate_library, write_library, Library, FORMAT_VERSION,
+    from_json, library_from_record_files, library_record_files, read_library, read_record,
+    record_file_name, to_json, validate_library, write_library, write_record, Library,
+    FORMAT_VERSION,
 };
 pub use igbt::{
     DiodeChip, DiodeRecovery, IgbtChip, IgbtPackage, IgbtRecord, IgbtSwitching, LinearOnState,

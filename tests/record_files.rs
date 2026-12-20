@@ -1,0 +1,138 @@
+//! Record files of library format 4 (Git support G1, jouleon/jouleon#352): one record per file,
+//! canonical bytes, file names from ids, strict reading.
+//!
+//! `data/record_v4_*.json` are the first MOSFET and the first IGBT record of `data/library_v2.json` (fictional test
+//! fixtures, not real parts) as stored record files.
+
+use jouleon_library::datasheet::LibraryRecord;
+use jouleon_library::{
+    library_from_record_files, library_record_files, read_library, read_record, record_file_name,
+    write_record, LibraryError, FORMAT_VERSION,
+};
+use serde_json::Value;
+
+const V2: &str = include_str!("data/library_v2.json");
+const MOSFET: &str = include_str!("data/record_v4_mosfet.json");
+const IGBT: &str = include_str!("data/record_v4_igbt.json");
+
+#[test]
+fn stored_record_files_hold_the_records_of_the_v2_file() {
+    let lib = read_library(V2).unwrap();
+    assert_eq!(
+        read_record(MOSFET).unwrap(),
+        LibraryRecord::Mosfet(lib.parts[0].clone())
+    );
+    assert_eq!(
+        read_record(IGBT).unwrap(),
+        LibraryRecord::Igbt(lib.igbts[0].clone())
+    );
+}
+
+#[test]
+fn writing_a_read_record_gives_identical_bytes() {
+    for stored in [MOSFET, IGBT] {
+        let rec = read_record(stored).unwrap();
+        assert_eq!(write_record(&rec).unwrap(), stored);
+    }
+}
+
+#[test]
+fn record_file_starts_with_version_and_kind() {
+    let v: Value = serde_json::from_str(MOSFET).unwrap();
+    assert_eq!(v["format_version"], 4);
+    assert_eq!(FORMAT_VERSION, 4);
+    let lines: Vec<&str> = MOSFET.lines().take(3).collect();
+    assert_eq!(
+        lines,
+        ["{", "  \"format_version\": 4,", "  \"kind\": \"mosfet\","]
+    );
+}
+
+#[test]
+fn changing_one_value_changes_one_line() {
+    let mut rec = read_record(MOSFET).unwrap();
+    if let LibraryRecord::Mosfet(s) = &mut rec {
+        s.electrical.r_ds_on_25 = 0.004;
+    }
+    let new = write_record(&rec).unwrap();
+    let changed: Vec<(&str, &str)> = MOSFET
+        .lines()
+        .zip(new.lines())
+        .filter(|(a, b)| a != b)
+        .collect();
+    assert_eq!(MOSFET.lines().count(), new.lines().count());
+    assert_eq!(
+        changed,
+        [("    \"r_ds_on_25\": 0.003,", "    \"r_ds_on_25\": 0.004,")]
+    );
+}
+
+#[test]
+fn library_splits_into_record_files_and_back() {
+    let lib = read_library(V2).unwrap();
+    let files = library_record_files(&lib).unwrap();
+    let names: Vec<&str> = files.iter().map(|(n, _)| n.as_str()).collect();
+    assert_eq!(
+        names,
+        [
+            "example-fixture-si-60v.json",
+            "example-fixture-igbt-650v.json",
+            "fixture-fictional-igbt-001.json"
+        ]
+    );
+    assert_eq!(files[0].1, MOSFET);
+    // Any order of the files gives the same library.
+    let back = library_from_record_files(files.iter().rev().map(|(n, j)| (n.as_str(), j.as_str())))
+        .unwrap();
+    assert_eq!(back, lib);
+}
+
+#[test]
+fn duplicate_ids_across_files_are_rejected() {
+    let r = library_from_record_files([("a.json", MOSFET), ("b.json", MOSFET)]);
+    assert!(matches!(r, Err(LibraryError::DuplicateId { .. })), "{r:?}");
+}
+
+#[test]
+fn file_names_are_safe_for_any_id() {
+    assert_eq!(record_file_name("IMZA65R048M1H"), "IMZA65R048M1H.json");
+    assert_eq!(record_file_name("a/b c"), "a%2Fb%20c.json");
+    assert_eq!(record_file_name(".hidden"), "%2Ehidden.json");
+    assert_eq!(record_file_name("x.y_z-1"), "x.y_z-1.json");
+    assert_eq!(record_file_name("Ω"), "%CE%A9.json");
+    assert_eq!(record_file_name("con"), "con.json"); // "con.json" is a valid Windows name
+}
+
+#[test]
+fn ids_that_differ_only_in_case_are_refused_for_record_files() {
+    let mut lib = read_library(V2).unwrap();
+    let mut upper = lib.parts[0].clone();
+    upper.id = upper.id.to_uppercase().replace("EXAMPLE-", "example-");
+    lib.parts.push(upper);
+    let r = library_record_files(&lib);
+    assert!(
+        matches!(&r, Err(LibraryError::Parse(m)) if m.contains("letter case")),
+        "{r:?}"
+    );
+}
+
+#[test]
+fn bad_record_files_are_errors_not_panics() {
+    let no_source = MOSFET.replace("\"source\"", "\"origin\"");
+    assert!(matches!(
+        read_record(&no_source),
+        Err(LibraryError::MissingSource { index: 0, .. })
+    ));
+    let v3 = MOSFET.replace("\"format_version\": 4", "\"format_version\": 3");
+    assert!(matches!(
+        read_record(&v3),
+        Err(LibraryError::UnsupportedFormatVersion { found: 3, .. })
+    ));
+    let v9 = MOSFET.replace("\"format_version\": 4", "\"format_version\": 9");
+    assert!(read_record(&v9).unwrap_err().to_string().contains('9'));
+    let kind = MOSFET.replace("\"kind\": \"mosfet\"", "\"kind\": \"triac\"");
+    assert!(matches!(read_record(&kind), Err(LibraryError::Parse(_))));
+    for bad in ["", "[]", "{", "{\"format_version\": \"4\"}", "null"] {
+        assert!(read_record(bad).is_err(), "{bad}");
+    }
+}

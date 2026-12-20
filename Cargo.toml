@@ -29,3 +29,9 @@ default = ["pdf"]
 # Text extraction from PDF bytes. Without it, the candidate types, heuristic extractor and
 # `confirm` still work on page texts supplied by the caller.
 pdf = ["dep:pdf-extract"]
+
+[dev-dependencies]
+# Property tests of the semantic merge (tests/merge_props.rs, Git support G2). MIT OR
+# Apache-2.0, same version and features as in jouleon-core and jouleon-fem2d. Default features
+# (fork, timeout) are off: they pull in process forking and temp files the tests do not need.
+proptest = { version = "1.8", default-features = false, features = ["std"] }
