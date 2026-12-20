@@ -1,6 +1,6 @@
 # jouleon-library – agent notes
 
-Owner role: `library-io` · Full instructions: [docs/agents/implementation/library-io.md](../../docs/agents/implementation/library-io.md)
+Owner role: `library-io` · Full instructions: [docs/agents/implementation/library-io.md](https://github.com/jouleon/jouleon/blob/main/docs/agents/implementation/library-io.md)
 
 - Component data mapped to `jouleon-core` parameter structs. No physics, no interpolation here.
 - Never invent datasheet values for real part numbers. Every record has a source; example parts are `example-*`.
@@ -50,4 +50,4 @@ Owner role: `library-io` · Full instructions: [docs/agents/implementation/libra
   `find_magnetic_core()`: `example-toroid` (equal to `CoreGeometry::toroid(27, 14, 11 mm)`,
   tested) and `example-ee-core`.
 
-Repository-wide rules: [AGENTS.md](../../AGENTS.md).
+Repository-wide rules: [AGENTS.md](https://github.com/jouleon/jouleon/blob/main/AGENTS.md).
