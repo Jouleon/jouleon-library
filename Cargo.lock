@@ -274,7 +274,7 @@ dependencies = [
 
 [[package]]
 name = "jouleon-library"
-version = "3.2.0"
+version = "3.3.0"
 dependencies = [
  "jouleon-core",
  "pdf-extract",

@@ -9,7 +9,7 @@ use jouleon_core::losses::MosfetParams;
 use jouleon_core::thermal::{Foster, FosterElement};
 
 /// Person who compared the values with the datasheets.
-const REVIEWER: &str = "review pending";
+const REVIEWER: &str = "Lukas";
 
 /// Source of a Navitas GeneSiC part; `title` as printed on the datasheet.
 fn navitas(part: &str, title: &str, revision: &str, page: &str) -> Source {

@@ -3,7 +3,7 @@
 //! checks of the fit.
 
 use jouleon_core::circuit::detailed::{DoublePulse, Freewheel, GateDrive};
-use jouleon_library::{builtin, builtin_detailed_mosfets, find, find_detailed_mosfet};
+use jouleon_library::{builtin, builtin_detailed_mosfets, find, find_detailed_mosfet, ExtractedBy};
 
 fn close(got: f64, want: f64, tol: f64, what: &str) {
     assert!((got / want - 1.0).abs() <= tol, "{what}: {got} for {want}");
@@ -16,6 +16,11 @@ fn loss_and_edge_records_belong_together() {
     assert_eq!(real.len(), 2);
     for s in &real {
         s.validate().unwrap();
+        // A person has compared the values with the datasheet.
+        match &s.source.datasheet().unwrap().extracted_by {
+            ExtractedBy::AiImport { reviewer } => assert!(!reviewer.contains("pending")),
+            ExtractedBy::Manual { by } => assert!(!by.is_empty()),
+        }
         let d = find_detailed_mosfet(&s.id).unwrap();
         d.validate().unwrap();
         assert_eq!(s.v_ds_max, d.v_ds_max);
