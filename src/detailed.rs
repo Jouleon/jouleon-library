@@ -81,7 +81,9 @@ pub struct DetailedMosfet {
     /// (`MosfetModel::mobility_exp`, dimensionless).
     #[serde(default)]
     pub mobility_exp: f64,
-    /// Channel-length modulation in 1/V (≥ 0).
+    /// Channel-length modulation in 1/V (≥ 0). The transfer points are taken as measured at a
+    /// small V_DS: with λ > 0 the current at their V_DS comes out larger by the factor
+    /// 1 + λ·V_DS.
     #[serde(default)]
     pub lambda: f64,
     /// Fall of the threshold voltage per volt of V_DS in V/V (≥ 0, `MosfetModel::dibl`). A
@@ -170,7 +172,10 @@ impl DetailedMosfet {
         };
         m.set_datasheet_capacitances(&self.capacitances)
             .map_err(|e| bad("capacitances", e.to_string()))?;
-        m.validate().map_err(|e| bad("model", e.to_string()))?;
+        // Also builds the channel: the gate voltage of R_DS(on) must be above the threshold.
+        m.validate()
+            .and_then(|()| m.channel_current(self.v_gs_on, 1.0, 25.0))
+            .map_err(|e| bad("model", e.to_string()))?;
         self.package
             .validate()
             .map_err(|e| bad("package", e.to_string()))?;
@@ -301,13 +306,15 @@ mod tests {
     #[test]
     fn wrong_values_name_their_field() {
         type Change = fn(&mut DetailedMosfet);
-        let cases: [(&str, Change); 8] = [
+        let cases: [(&str, Change); 9] = [
             ("v_ds_max", |d| d.v_ds_max = 0.0),
             ("transfer", |d| d.transfer.swap(0, 1)),
             ("transfer", |d| d.alpha = 3.0),
             ("capacitances", |d| d.capacitances.clear()),
             ("capacitances", |d| d.capacitances[1].c_rss = 1.0),
             ("model", |d| d.r_ds_on_25 = f64::NAN),
+            // Below the threshold voltage of about 5 V.
+            ("model", |d| d.v_gs_on = 4.0),
             ("body.recovery", |d| {
                 let r = d.body.as_mut().unwrap().recovery.as_mut().unwrap();
                 r.q_rr = 1e-9;
