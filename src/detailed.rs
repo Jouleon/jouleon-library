@@ -8,7 +8,7 @@
 //! [`DetailedMosfet::model`]; the physics lives in `jouleon-core`.
 //!
 //! The built-in library holds one generic device, `example-detailed-sic-1200v`, with
-//! illustrative values that do not come from any datasheet.
+//! illustrative values that do not come from any datasheet, and a few real parts.
 
 use jouleon_core::circuit::detailed::{
     transfer_from_points, CapacitanceCurve, CapacitancePoint, DiodeModel, MosfetModel, Package,

@@ -11,9 +11,10 @@ use jouleon_core::thermal::{Foster, FosterElement};
 /// Person who compared the values with the datasheets.
 const REVIEWER: &str = "review pending";
 
-fn navitas(part: &str, revision: &str, page: &str) -> Source {
+/// Source of a Navitas GeneSiC part; `title` as printed on the datasheet.
+fn navitas(part: &str, title: &str, revision: &str, page: &str) -> Source {
     Source::Datasheet(DatasheetRef {
-        title: part.into(),
+        title: format!("{part} {title}"),
         manufacturer: "Navitas Semiconductor (GeneSiC)".into(),
         document_number: None,
         revision: revision.into(),
@@ -37,6 +38,10 @@ fn foster(elements: &[(f64, f64)]) -> Foster {
 }
 
 /// Loss records: conduction, switching energies at one operating point, thermal chain.
+///
+/// `r_ds_on_tc` is the straight line between the table values at 25 and 175 °C; the curves of the
+/// datasheets are bent, at 100 °C the line is up to 9 % too high. R_th,jc and the thermal chains
+/// are the maximum values of the datasheets.
 pub(crate) fn switches() -> Vec<Switch> {
     vec![
         Switch {
@@ -60,6 +65,7 @@ pub(crate) fn switches() -> Vec<Switch> {
             t_j_max: Some(175.0),
             source: navitas(
                 "G3R40MT12K",
+                "1200V 34mΩ SiC MOSFET",
                 "Rev 23/Aug",
                 "p. 1 ratings; p. 2 electrical characteristics; p. 3 R_th,jc; p. 7 Fig. 13",
             ),
@@ -75,6 +81,7 @@ pub(crate) fn switches() -> Vec<Switch> {
                 r_ds_on_25: 20.5e-3,
                 // 27 mΩ at 175 °C.
                 r_ds_on_tc: (27.0 / 20.5 - 1.0) / 150.0,
+                // Table and Fig. 24. Fig. 25 and 27 show about 52 and 35 µJ for the same point.
                 e_on_ref: 46e-6,
                 e_off_ref: 23e-6,
                 i_ref: 35.0,
@@ -85,6 +92,7 @@ pub(crate) fn switches() -> Vec<Switch> {
             t_j_max: Some(175.0),
             source: navitas(
                 "G3F25MT06K",
+                "650 V 20.5 mΩ SiC MOSFET",
                 "Rev 24/Aug",
                 "p. 1 ratings; p. 2 electrical characteristics; p. 3 R_th,jc; p. 7 Fig. 14",
             ),
@@ -117,13 +125,19 @@ fn to_247_4() -> Package {
 /// Records for real switching edges.
 ///
 /// No reverse recovery: Q_rr at 25 °C (120 and 165 nC) is mostly the charge of the output
-/// capacitance (Q_oss = 128 and 134 nC), which the model has already. At 175 °C the turn-on loss
-/// comes out too small.
+/// capacitance (Q_oss = 128 and 134 nC), which the model has already. At 175 °C Q_rr is 300 and
+/// 320 nC, and one record holds one recovery only: there the switching loss comes out about 40 %
+/// too low (Fig. 25 and Fig. 27), which the descriptions say.
+///
+/// The capacitances up to 10 V are estimates: the voltage axis of the figures does not resolve
+/// them. Together with the other rows they give the Q_oss and E_oss of the tables (`tests/parts.rs`).
 pub(crate) fn detailed() -> Vec<DetailedMosfet> {
     vec![
         DetailedMosfet {
             id: "G3R40MT12K".into(),
-            description: "GeneSiC 1200 V, 40 mΩ (15 V) SiC MOSFET, TO-247-4".into(),
+            description: "GeneSiC 1200 V, 40 mΩ (15 V) SiC MOSFET, TO-247-4. For 25 °C: without \
+                          reverse recovery, switching loss at 175 °C about 40 % too low"
+                .into(),
             v_ds_max: 1200.0,
             // Fig. 4, 25 °C.
             transfer: [
@@ -146,7 +160,7 @@ pub(crate) fn detailed() -> Vec<DetailedMosfet> {
             v_gs_on: 15.0,
             r_ds_on_25: 40e-3,
             r_ds_on_tc: (57.0 / 40.0 - 1.0) / 150.0,
-            // Fig. 11; the row at 800 V from the table.
+            // Fig. 11, up to 10 V estimated; the row at 800 V from the table.
             capacitances: capacitances(&[
                 (0.0, 4000.0, 2700.0, 1000.0),
                 (1.0, 3700.0, 2200.0, 500.0),
@@ -172,7 +186,9 @@ pub(crate) fn detailed() -> Vec<DetailedMosfet> {
                 (800.0, 2897.0, 88.0, 7.1),
             ]),
             r_g_int: 1.2,
-            // Straight line through the curves for V_GS = −5 V of Fig. 17 and 18, 15 A to 40 A.
+            // Straight line through the curves for V_GS = −5 V of Fig. 17 and 18, 15 A to 40 A,
+            // with the same slope at both temperatures. The table gives 4.5 V at 17 A, the figure
+            // 4.7 V.
             body: Some(BodyDiode {
                 v_f0: 4.1,
                 v_f0_tc: -0.0033,
@@ -181,16 +197,16 @@ pub(crate) fn detailed() -> Vec<DetailedMosfet> {
                 recovery: None,
             }),
             package: to_247_4(),
-            source: navitas(
-                "G3R40MT12K",
-                "Rev 23/Aug",
-                "p. 2 electrical characteristics; p. 4 Fig. 4; p. 6 Fig. 11; p. 8 Fig. 17, 18; \
+            source: navitas("G3R40MT12K", "1200V 34mΩ SiC MOSFET", "Rev 23/Aug",
+                "p. 2 electrical characteristics; p. 4 Fig. 4; p. 6 Fig. 11 (estimated up to 10 V); p. 8 Fig. 17, 18; \
                  V_DS effect on the threshold fitted to p. 9 Fig. 22; package inductances assumed",
             ),
         },
         DetailedMosfet {
             id: "G3F25MT06K".into(),
-            description: "GeneSiC 650 V, 20.5 mΩ (18 V) SiC MOSFET, TO-247-4".into(),
+            description: "GeneSiC 650 V, 20.5 mΩ (18 V) SiC MOSFET, TO-247-4. For 25 °C and small \
+                          gate resistors: switching loss up to 50 % too low at 8 Ω and about 40 % at 175 °C"
+                .into(),
             v_ds_max: 650.0,
             // Fig. 5, 25 °C.
             transfer: [
@@ -213,7 +229,7 @@ pub(crate) fn detailed() -> Vec<DetailedMosfet> {
             v_gs_on: 18.0,
             r_ds_on_25: 20.5e-3,
             r_ds_on_tc: (27.0 / 20.5 - 1.0) / 150.0,
-            // Fig. 12; the row at 400 V from the table.
+            // Fig. 12, up to 10 V estimated; the row at 400 V from the table.
             capacitances: capacitances(&[
                 (0.0, 4200.0, 3000.0, 1000.0),
                 (1.0, 3700.0, 2500.0, 550.0),
@@ -238,7 +254,8 @@ pub(crate) fn detailed() -> Vec<DetailedMosfet> {
                 (600.0, 2924.0, 211.0, 14.5),
             ]),
             r_g_int: 1.3,
-            // Straight line through the curves for V_GS = −5 V of Fig. 18 and 19, 20 A to 80 A.
+            // Straight line through the curves for V_GS = −5 V of Fig. 18 and 19, 20 A to 80 A,
+            // with the same slope at both temperatures.
             body: Some(BodyDiode {
                 v_f0: 3.95,
                 v_f0_tc: -0.0031,
@@ -247,10 +264,8 @@ pub(crate) fn detailed() -> Vec<DetailedMosfet> {
                 recovery: None,
             }),
             package: to_247_4(),
-            source: navitas(
-                "G3F25MT06K",
-                "Rev 24/Aug",
-                "p. 2 electrical characteristics; p. 5 Fig. 5; p. 6 Fig. 12; p. 8 Fig. 18, 19; \
+            source: navitas("G3F25MT06K", "650 V 20.5 mΩ SiC MOSFET", "Rev 24/Aug",
+                "p. 2 electrical characteristics; p. 5 Fig. 5; p. 6 Fig. 12 (estimated up to 10 V); p. 8 Fig. 18, 19; \
                  package inductances assumed",
             ),
         },

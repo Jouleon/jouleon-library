@@ -1,5 +1,6 @@
-//! Real parts of the built-in library against values of their datasheets that were not used to
-//! make the records.
+//! Real parts of the built-in library against their datasheets. `figures_agree_with_the_tables` is
+//! an independent check (figures against tables); the thermal chains and the switching energies are
+//! checks of the fit.
 
 use jouleon_core::circuit::detailed::{DoublePulse, Freewheel, GateDrive};
 use jouleon_library::{builtin, builtin_detailed_mosfets, find, find_detailed_mosfet};
@@ -25,10 +26,10 @@ fn loss_and_edge_records_belong_together() {
     assert_eq!(edges.iter().filter(|d| !d.source.is_example()).count(), 2);
 }
 
-/// The Foster chains against points of the single-pulse curve and R_th,jc of the table.
+/// The Foster chains against points of the curve they were fitted to, and R_th,jc of the table.
 #[test]
 fn thermal_impedance_of_the_figures() {
-    // G3R40MT12K Fig. 13, G3F25MT06K Fig. 14: read to about 3 %.
+    // G3R40MT12K Fig. 13, G3F25MT06K Fig. 14. 5 %: 3 % for reading the figure, 3 % for the fit.
     for (id, r_th, points) in [
         (
             "G3R40MT12K",
@@ -50,7 +51,8 @@ fn thermal_impedance_of_the_figures() {
 }
 
 /// E_oss, Q_oss and g_fs of the tables on p. 2; the records use the capacitance and transfer
-/// figures.
+/// figures. 5 % for reading the capacitances; 10 % for the slope of a square law through two
+/// points.
 #[test]
 fn figures_agree_with_the_tables() {
     for (id, v, e_oss, q_oss, g_fs) in [
@@ -77,9 +79,11 @@ fn figures_agree_with_the_tables() {
 
 /// E_on + E_off of the tables on p. 2 from a double pulse at the same conditions.
 ///
-/// The datasheets do not give the stray inductance; 31 nH with both packages is an assumption.
+/// The datasheets do not give the stray inductance; 31 nH with both packages is an assumption
+/// (5 to 30 nH in the loop change the sum by ±7 %, hence 10 %). The sum has the heat of the ringing
+/// in it, the G3R40MT12K has one value fitted to E_off.
 /// Only the sum is compared: the measured E_off has the energy of C_oss in it, the model counts
-/// it at turn-on. For other gate resistances the G3F25MT06K is up to 50 % too low.
+/// it at turn-on. For larger gate resistances the G3F25MT06K is up to 50 % too low.
 #[test]
 fn switching_energy_at_the_datasheet_point() {
     for (id, v_bus, v_on, r_g, want) in [

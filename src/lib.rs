@@ -1,8 +1,8 @@
 //! # jouleon-library
 //!
-//! Component library. Phase 0 ships a few **generic example parts with illustrative values**
-//! (not taken from any real datasheet) so that the CLI, MCP server and app have something to
-//! calculate with, and a few real parts with their datasheet as source. Phase 1 replaces this with a SQLite database and datasheet import.
+//! Component library: **generic example parts with illustrative values** (not taken from any real
+//! datasheet), so that the CLI, MCP server and app have something to calculate with, and a few
+//! real parts with their datasheet as source.
 //!
 //! Every record carries a [`Source`]: either a datasheet reference (title, manufacturer,
 //! revision, page, who extracted it) or the explicit [`Source::Example`] marker. Parts named
@@ -483,7 +483,7 @@ mod tests {
     fn builtin_parts_are_examples_or_name_their_datasheet() {
         let lib = builtin();
         validate_all(&lib).unwrap();
-        // Since 3.3.0 the library has real parts, too: they name their datasheet.
+        // The library has real parts, too: they name their datasheet.
         for s in &lib {
             assert_eq!(is_example_id(&s.id), s.is_example(), "{}", s.id);
             assert_eq!(s.source.datasheet().is_none(), s.is_example(), "{}", s.id);
