@@ -4,6 +4,18 @@ All notable changes to `jouleon-library` are listed here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the crate follows
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [3.2.0] - 2026-12-24
+
+### Added
+
+- `DetailedMosfet`: datasheet record of a MOSFET for the detailed switching model of
+  jouleon-core (channel, capacitances, body diode, package) with source, checks and mapping to
+  `MosfetModel`; the built-in `example-detailed-sic-1200v` has illustrative values.
+
+### Changed
+
+- Pin jouleon-core 3.5.0.
+
 ## [3.1.4] - 2026-12-24
 
 ### Changed
