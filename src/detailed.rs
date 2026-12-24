@@ -182,9 +182,10 @@ impl DetailedMosfet {
 pub fn builtin_detailed_mosfets() -> Vec<DetailedMosfet> {
     let c = |v_ds: f64, c_iss: f64, c_oss: f64, c_rss: f64| CapacitancePoint {
         v_ds,
-        c_iss: c_iss * 1e-12,
-        c_oss: c_oss * 1e-12,
-        c_rss: c_rss * 1e-12,
+        // Divided, not multiplied: gives the float closest to the decimal number.
+        c_iss: c_iss / 1e12,
+        c_oss: c_oss / 1e12,
+        c_rss: c_rss / 1e12,
     };
     vec![DetailedMosfet {
         id: "example-detailed-sic-1200v".into(),
