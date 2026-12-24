@@ -21,6 +21,7 @@
 //! builds a record only from values the user has confirmed.
 
 pub mod datasheet;
+pub mod detailed;
 mod error;
 pub mod file;
 pub mod igbt;
@@ -28,6 +29,9 @@ pub mod magnetics;
 pub mod merge;
 pub mod provenance;
 
+pub use detailed::{
+    builtin_detailed_mosfets, find_detailed_mosfet, BodyDiode, DetailedMosfet, TransferPoint,
+};
 pub use error::LibraryError;
 pub use file::{
     from_json, library_from_record_files, library_record_files, read_library, read_record,
