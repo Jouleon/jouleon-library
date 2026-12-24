@@ -4,6 +4,15 @@ All notable changes to `jouleon-library` are listed here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the crate follows
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [3.3.0] - 2026-12-24
+
+### Added
+
+- The SiC MOSFETs `G3R40MT12K` and `G3F25MT06K` (Navitas GeneSiC) as loss records (`builtin`) and
+  as records for real switching edges (`builtin_detailed_mosfets`), read from the datasheets and
+  checked by a person. The descriptions say where a record does not hold. `builtin` is no longer a
+  list of example parts only.
+
 ## [3.2.0] - 2026-12-24
 
 ### Added

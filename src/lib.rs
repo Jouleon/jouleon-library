@@ -1,8 +1,8 @@
 //! # jouleon-library
 //!
-//! Component library. Phase 0 ships a few **generic example parts with illustrative values**
-//! (not taken from any real datasheet) so that the CLI, MCP server and app have something to
-//! calculate with. Phase 1 replaces this with a SQLite database and datasheet import.
+//! Component library: **generic example parts with illustrative values** (not taken from any real
+//! datasheet), so that the CLI, MCP server and app have something to calculate with, and a few
+//! real parts with their datasheet as source.
 //!
 //! Every record carries a [`Source`]: either a datasheet reference (title, manufacturer,
 //! revision, page, who extracted it) or the explicit [`Source::Example`] marker. Parts named
@@ -27,6 +27,7 @@ pub mod file;
 pub mod igbt;
 pub mod magnetics;
 pub mod merge;
+mod parts;
 pub mod provenance;
 
 pub use detailed::{
@@ -197,11 +198,13 @@ fn builtin_example_source() -> Source {
     }
 }
 
-/// The built-in example library. The maximum junction temperatures (`t_j_max`) are example
+/// The built-in library: example parts, then real parts with their datasheet as source.
+///
+/// Example parts: the maximum junction temperatures (`t_j_max`) are example
 /// values of the usual rating of each technology (175 °C for Si and SiC MOSFETs, 150 °C for
 /// GaN HEMTs), not taken from any datasheet.
 pub fn builtin() -> Vec<Switch> {
-    vec![
+    let mut v = vec![
         Switch {
             id: "example-si-100v".into(),
             description: "Generic 100 V silicon MOSFET (example values)".into(),
@@ -268,7 +271,9 @@ pub fn builtin() -> Vec<Switch> {
             t_j_max: Some(150.0),
             source: builtin_example_source(),
         },
-    ]
+    ];
+    v.extend(parts::switches());
+    v
 }
 
 /// Finds a part in the built-in library by id.
@@ -475,14 +480,15 @@ mod tests {
     }
 
     #[test]
-    fn builtin_parts_are_flagged_examples_and_valid() {
+    fn builtin_parts_are_examples_or_name_their_datasheet() {
         let lib = builtin();
         validate_all(&lib).unwrap();
+        // The library has real parts, too: they name their datasheet.
         for s in &lib {
-            assert!(is_example_id(&s.id), "{}", s.id);
-            assert!(s.is_example(), "{}", s.id);
-            assert!(s.source.datasheet().is_none(), "{}", s.id);
+            assert_eq!(is_example_id(&s.id), s.is_example(), "{}", s.id);
+            assert_eq!(s.source.datasheet().is_none(), s.is_example(), "{}", s.id);
         }
+        assert!(lib.iter().any(|s| s.is_example()));
     }
 
     fn datasheet_ref() -> DatasheetRef {

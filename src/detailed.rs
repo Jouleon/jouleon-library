@@ -8,7 +8,7 @@
 //! [`DetailedMosfet::model`]; the physics lives in `jouleon-core`.
 //!
 //! The built-in library holds one generic device, `example-detailed-sic-1200v`, with
-//! illustrative values that do not come from any datasheet.
+//! illustrative values that do not come from any datasheet, and a few real parts.
 
 use jouleon_core::circuit::detailed::{
     transfer_from_points, CapacitanceCurve, CapacitancePoint, DiodeModel, MosfetModel, Package,
@@ -192,7 +192,7 @@ pub fn builtin_detailed_mosfets() -> Vec<DetailedMosfet> {
         c_oss: c_oss / 1e12,
         c_rss: c_rss / 1e12,
     };
-    vec![DetailedMosfet {
+    let mut v = vec![DetailedMosfet {
         id: "example-detailed-sic-1200v".into(),
         description: "Generic 1200 V, 40 mΩ SiC MOSFET with detailed edges (example values)".into(),
         v_ds_max: 1200.0,
@@ -241,7 +241,9 @@ pub fn builtin_detailed_mosfets() -> Vec<DetailedMosfet> {
             kelvin_source: true,
         },
         source: builtin_example_source(),
-    }]
+    }];
+    v.extend(crate::parts::detailed());
+    v
 }
 
 /// The built-in detailed device called `id`.
