@@ -4,6 +4,23 @@ All notable changes to `jouleon-library` are listed here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the crate follows
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [3.4.0] - 2026-12-25
+
+### Added
+
+- Real magnetic materials (#12), read from the catalogues of Magnetics and checked by a person:
+  the powders Kool Mµ, Kool Mµ MAX, High Flux and XFlux with 26µ and 60µ (toroids; Kool Mµ and
+  XFlux also with the fits for E cores) and the power ferrite R. With core loss and its range,
+  B_sat and, for the powders, the permeability under DC bias.
+- Real cores (#12): eight powder toroids of 27 to 165 mm, four powder E cores of 55 to 114 mm,
+  three ferrite E cores of 55 to 80 mm and four ferrite PQ cores of 32/30 to 50/50.
+- `builtin_magnetic_materials` and `builtin_magnetic_cores` are no longer lists of examples only;
+  the examples stay first. The descriptions say what is derived or assumed.
+
+### Changed
+
+- Pin jouleon-core 3.6.0.
+
 ## [3.3.0] - 2026-12-24
 
 ### Added

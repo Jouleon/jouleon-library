@@ -4,10 +4,10 @@
 //! in Hz and B̂ in T). The loss model itself (Steinmetz / iGSE) lives in `jouleon-core`; this
 //! module only stores the parameters, where they come from and where they are valid.
 //!
-//! The built-in library holds one generic example material, `example-ferrite`, with
-//! illustrative values that do not come from any datasheet. Real materials are added only with
-//! a datasheet source (title, manufacturer, revision, page or figure of the loss curves the fit
-//! was made from); never with guessed values.
+//! The built-in library holds generic examples (`example-*`) with illustrative values that do not
+//! come from any datasheet, then real materials and cores (`magnetics_parts.rs`). Real records are
+//! added only with a datasheet source (title, manufacturer, revision, page or figure of the loss
+//! curves the fit was made from); never with guessed values.
 
 use jouleon_core::losses::{
     BsatPoint, CoreGeometry, DcBiasLossFactor, DesignMaterial, PermeabilityBias, SteinmetzParams,
@@ -169,8 +169,10 @@ impl MagneticMaterial {
     }
 }
 
-/// The built-in magnetic materials (illustrative example values only, **not** a fit or a
-/// datasheet of any real material).
+/// The built-in magnetic materials: examples, then real materials with their catalogue as source
+/// (since 3.4.0: powder cores and one power ferrite of Magnetics, ids `magnetics-*`).
+///
+/// The examples have illustrative values, **not** a fit or a datasheet of any real material:
 ///
 /// - `example-ferrite`: a generic MnZn power ferrite. k = 1.5 W/m³, α = 1.4, β = 2.5 (f in
 ///   Hz, B̂ in T) give P_v ≈ 47 kW/m³ at 100 kHz and 0.1 T; the values are chosen to be of the
@@ -216,6 +218,7 @@ pub fn builtin_magnetic_materials() -> Vec<MagneticMaterial> {
     });
     v.push(ferrite);
     v.push(powder);
+    v.extend(crate::magnetics_parts::materials());
     v
 }
 
@@ -352,15 +355,18 @@ impl MagneticCore {
     }
 }
 
-/// The built-in magnetic cores (generic shapes with illustrative dimensions, **not** a
-/// datasheet of any real part).
+/// The built-in magnetic cores: examples, then real cores with their catalogue as source (since
+/// 3.4.0: powder toroids, E cores and ferrite PQ cores of Magnetics, ids `magnetics-*`).
+///
+/// The examples are generic shapes with illustrative dimensions, **not** a datasheet of any real
+/// part:
 ///
 /// - `example-toroid`: toroid 27 mm × 14 mm × 11 mm (outer diameter, inner diameter, height);
 ///   the values are `CoreGeometry::toroid(27e-3, 14e-3, 11e-3)` (IEC 60205 constants).
 /// - `example-ee-core`: a generic EE core pair, A_e = 83 mm², l_e = 74 mm, V_e = A_e·l_e,
 ///   A_w = 170 mm², h_w = 20 mm, MLT = 56 mm, surface 50 cm².
 pub fn builtin_magnetic_cores() -> Vec<MagneticCore> {
-    vec![
+    let mut v = vec![
         MagneticCore {
             id: "example-toroid".into(),
             description: "Generic toroid 27 x 14 x 11 mm (example values, not a real part)".into(),
@@ -391,7 +397,9 @@ pub fn builtin_magnetic_cores() -> Vec<MagneticCore> {
             },
             source: builtin_example_source(),
         },
-    ]
+    ];
+    v.extend(crate::magnetics_parts::cores());
+    v
 }
 
 /// Finds a magnetic core in the built-in library by id.
@@ -405,13 +413,13 @@ mod tests {
     use crate::{builtin, builtin_igbts, find, find_igbt};
 
     #[test]
-    fn builtin_materials_are_valid_examples_with_unique_ids() {
+    fn builtin_materials_are_valid_with_unique_ids() {
         let all = builtin_magnetic_materials();
         for m in &all {
             m.validate().unwrap();
-            assert!(m.is_example());
-            assert!(m.id.starts_with("example-"));
-            assert!(m.description.to_lowercase().contains("example"));
+            // An example, or a real material with its datasheet.
+            assert_ne!(m.is_example(), m.source.datasheet().is_some());
+            assert_eq!(m.is_example(), m.id.starts_with("example-"));
             assert_eq!(all.iter().filter(|o| o.id == m.id).count(), 1);
             // Ids are unique across device classes.
             assert!(find(&m.id).is_none() && find_igbt(&m.id).is_none());
@@ -520,13 +528,13 @@ mod tests {
     }
 
     #[test]
-    fn builtin_cores_are_valid_examples() {
+    fn builtin_cores_are_valid_with_unique_ids() {
         let all = builtin_magnetic_cores();
         for c in &all {
             c.validate().unwrap();
             c.core_geometry().unwrap();
-            assert!(c.is_example() && c.id.starts_with("example-"));
-            assert!(c.description.to_lowercase().contains("example"));
+            assert_ne!(c.is_example(), c.source.datasheet().is_some());
+            assert_eq!(c.is_example(), c.id.starts_with("example-"));
             assert_eq!(all.iter().filter(|o| o.id == c.id).count(), 1);
             assert!(find(&c.id).is_none() && find_igbt(&c.id).is_none());
             assert!(find_magnetic_material(&c.id).is_none());

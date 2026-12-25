@@ -26,6 +26,7 @@ mod error;
 pub mod file;
 pub mod igbt;
 pub mod magnetics;
+mod magnetics_parts;
 pub mod merge;
 mod parts;
 pub mod provenance;
