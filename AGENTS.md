@@ -42,14 +42,14 @@ Owner role: `library-io` · Full instructions: [docs/agents/implementation/libra
   `Switch`. Mapping: `steinmetz_params()`. Built-ins: `builtin_magnetic_materials()` /
   `find_magnetic_material()`; generic `example-*` (illustrative values) first, then the real
   materials and cores of Magnetics (`src/magnetics_parts.rs`: catalogue numbers in the printed
-  units, converted in code; checks against graphs and tables in `tests/magnetics_parts.rs`). Built in only: users cannot
-  store their own in a library file yet (needs a file version bump).
+  units, converted in code; checks against graphs and tables in `tests/magnetics_parts.rs`).
+  Built in only: users cannot store their own in a library file yet (needs a file version bump).
 - Designer data (V20-CORE-02): optional `mu_r` and `b_sat` (B_sat(T) table) on
   `MagneticMaterial` (serde default, older records parse); `design_material()` maps to
   `jouleon_core::losses::DesignMaterial` and returns `MissingValue` when they are absent.
   `MagneticCore` (`CoreGeometry` + provenance), `builtin_magnetic_cores()` /
-  `find_magnetic_core()`: `example-toroid` (equal to `CoreGeometry::toroid(27, 14, 11 mm)`,
-  tested) and `example-ee-core`.
+  `find_magnetic_core()`: the examples `example-toroid` (equal to
+  `CoreGeometry::toroid(27, 14, 11 mm)`, tested) and `example-ee-core`, then the real cores.
 
 ## Record files and semantic merge (Git support G1/G2, jouleon/jouleon#352, #353)
 
