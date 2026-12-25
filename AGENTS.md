@@ -40,9 +40,10 @@ Owner role: `library-io` · Full instructions: [docs/agents/implementation/libra
 - `MagneticMaterial` (`src/magnetics.rs`): Steinmetz parameters (SI: k in W/m³ with f in Hz,
   B̂ in T) with the fit range (f, B̂, core temperature) and the same provenance rules as
   `Switch`. Mapping: `steinmetz_params()`. Built-ins: `builtin_magnetic_materials()` /
-  `find_magnetic_material()`; only generic `example-ferrite` and `example-powder`
-  (illustrative values). Not in the library file format yet (a file version bump adds them when
-  real materials arrive).
+  `find_magnetic_material()`; generic `example-*` (illustrative values) first, then the real
+  materials and cores of Magnetics (`src/magnetics_parts.rs`: catalogue numbers in the printed
+  units, converted in code; checks against graphs and tables in `tests/magnetics_parts.rs`). Built in only: users cannot
+  store their own in a library file yet (needs a file version bump).
 - Designer data (V20-CORE-02): optional `mu_r` and `b_sat` (B_sat(T) table) on
   `MagneticMaterial` (serde default, older records parse); `design_material()` maps to
   `jouleon_core::losses::DesignMaterial` and returns `MissingValue` when they are absent.
