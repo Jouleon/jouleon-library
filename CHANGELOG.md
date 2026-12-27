@@ -9,7 +9,8 @@ All notable changes to `jouleon-library` are listed here. The format follows
 ### Added
 
 - Limits of the conducted emission (module `limits`, jouleon/jouleon#436): `EmissionLimit` with a
-  quasi-peak and an average line, note and source. Built in: CISPR 11 (EN 55011) group 1 and
+  quasi-peak and an average line, the inductance of the artificial network it belongs to, note and
+  source. Built in: CISPR 11 (EN 55011) group 1 and
   47 CFR 15.107 (FCC), each with classes A and B, 150 kHz to 30 MHz.
 
 ### Changed
