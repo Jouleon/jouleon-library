@@ -39,6 +39,10 @@ pub struct EmissionLimit {
     /// Limit for the average detector (Hz, dBµV).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub average: Option<LimitLine>,
+    /// Inductance in H (finite, > 0) of the artificial network with which the limit is measured,
+    /// e.g. 50e-6 at the AC mains; `None` if it is not known.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub network_l: Option<f64>,
     /// What the limit is for, and what to check before using it.
     #[serde(default, skip_serializing_if = "String::is_empty")]
     pub note: String,
@@ -78,6 +82,12 @@ impl EmissionLimit {
             return Err(invalid(
                 "quasi_peak",
                 "a limit needs a quasi-peak or an average line".into(),
+            ));
+        }
+        if let Some(l) = self.network_l.filter(|l| !(l.is_finite() && *l > 0.0)) {
+            return Err(invalid(
+                "network_l",
+                format!("must be finite and > 0 H, got {l}"),
             ));
         }
         for (field, line) in [("quasi_peak", &self.quasi_peak), ("average", &self.average)] {
@@ -136,6 +146,8 @@ fn class_b() -> [Option<LimitLine>; 2] {
 ///   low-voltage AC mains port. The values were read in an application note, not in the standard.
 /// - 47 CFR 15.107 (FCC), classes A and B: the values are part of the public law. They are the
 ///   same numbers.
+///
+/// All of them are for the 50 µH/50 Ω network of the AC mains.
 pub fn builtin_emission_limits() -> Vec<EmissionLimit> {
     let cispr = |class: &str| LimitSource {
         document: "Conducted emission pre-compliance measurements, V1.2".into(),
@@ -157,6 +169,7 @@ pub fn builtin_emission_limits() -> Vec<EmissionLimit> {
             name: name.into(),
             quasi_peak,
             average,
+            network_l: Some(50e-6),
             note: note.into(),
             source: Some(source),
         };
@@ -272,6 +285,7 @@ mod tests {
         ));
         with(&|l| (l.quasi_peak, l.average) = (None, None));
         with(&|l| l.average.as_mut().unwrap().points[0].f = f64::NAN);
+        with(&|l| l.network_l = Some(0.0));
         // Exchanged detectors.
         with(&|l| std::mem::swap(&mut l.quasi_peak, &mut l.average));
         // One line alone is enough.
