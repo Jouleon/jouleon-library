@@ -13,7 +13,8 @@
 //! positions with antiparallel diode ([`IgbtRecord`], [`builtin_igbts`], [`find_igbt`], mapped
 //! to the `jouleon-core` IGBT/diode loss parameters in [`igbt`]) and magnetic core materials
 //! ([`MagneticMaterial`], [`builtin_magnetic_materials`], [`find_magnetic_material`], mapped to
-//! `jouleon_core::losses::SteinmetzParams` in [`magnetics`]).
+//! `jouleon_core::losses::SteinmetzParams` in [`magnetics`]). Limits of the conducted emission
+//! ([`EmissionLimit`], [`builtin_emission_limits`]) are in [`limits`].
 //!
 //! Datasheet import ([`datasheet`]): PDF text per page (feature `pdf`, default on), a
 //! heuristic extractor and the assistant's proposals produce an unconfirmed
@@ -25,6 +26,7 @@ pub mod detailed;
 mod error;
 pub mod file;
 pub mod igbt;
+pub mod limits;
 pub mod magnetics;
 mod magnetics_parts;
 pub mod merge;
@@ -43,6 +45,7 @@ pub use file::{
 pub use igbt::{
     DiodeChip, DiodeRecovery, IgbtChip, IgbtPackage, IgbtRecord, IgbtSwitching, LinearOnState,
 };
+pub use limits::{builtin_emission_limits, find_emission_limit, EmissionLimit, LimitSource};
 pub use magnetics::{
     builtin_magnetic_cores, builtin_magnetic_materials, find_magnetic_core, find_magnetic_material,
     MagneticCore, MagneticMaterial, SteinmetzFitRange,

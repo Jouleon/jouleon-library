@@ -63,4 +63,11 @@ Owner role: `library-io` · Full instructions: [docs/agents/implementation/libra
   objects by `id`/`name`/`part`, everything else as one value). Used by `jouleon-io` for project
   files and by `jouleon-vcs`. Never computes a value; property tests in `tests/merge_props.rs`.
 
+## Limits of the conducted emission (jouleon/jouleon#436)
+
+- `EmissionLimit` (`src/limits.rs`): quasi-peak and average `LimitLine` (dBµV over Hz), inductance of
+  the artificial network it belongs to, note and source. Built in: CISPR 11 group 1 and
+  47 CFR 15.107, classes A and B. Levels and margins are calculated in `jouleon_core::emc`.
+- A new limit needs a source with section or page. No text may say that equipment passes.
+
 Repository-wide rules: [AGENTS.md](https://github.com/jouleon/jouleon/blob/main/AGENTS.md).
