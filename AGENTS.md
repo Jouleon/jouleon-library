@@ -63,6 +63,14 @@ Owner role: `library-io` · Full instructions: [docs/agents/implementation/libra
   objects by `id`/`name`/`part`, everything else as one value). Used by `jouleon-io` for project
   files and by `jouleon-vcs`. Never computes a value; property tests in `tests/merge_props.rs`.
 
+## EMC filter design (jouleon/jouleon#443, #447)
+
+- `ChokeMaterial` (`src/emc.rs`): complex permeability over the frequency and B_sat(T) of the core of
+  a common-mode choke. `DetailedIgbt`: IGBT with real switching edges, as `DetailedMosfet` for a
+  MOSFET. Same provenance rules as `Switch`.
+- Built in only, not part of the library file, and generic `example-*` records so far. A real
+  material needs a published µ' and µ'' curve; Magnetics publishes only µ'.
+
 ## Limits of the conducted emission (jouleon/jouleon#436)
 
 - `EmissionLimit` (`src/limits.rs`): quasi-peak and average `LimitLine` (dBµV over Hz), inductance of
