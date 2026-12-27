@@ -14,7 +14,8 @@
 //! to the `jouleon-core` IGBT/diode loss parameters in [`igbt`]) and magnetic core materials
 //! ([`MagneticMaterial`], [`builtin_magnetic_materials`], [`find_magnetic_material`], mapped to
 //! `jouleon_core::losses::SteinmetzParams` in [`magnetics`]). Limits of the conducted emission
-//! ([`EmissionLimit`], [`builtin_emission_limits`]) are in [`limits`].
+//! ([`EmissionLimit`], [`builtin_emission_limits`]) are in [`limits`], core materials of common-mode
+//! chokes ([`ChokeMaterial`]) and IGBTs with real edges ([`DetailedIgbt`]) in [`emc`].
 //!
 //! Datasheet import ([`datasheet`]): PDF text per page (feature `pdf`, default on), a
 //! heuristic extractor and the assistant's proposals produce an unconfirmed
@@ -23,6 +24,7 @@
 
 pub mod datasheet;
 pub mod detailed;
+pub mod emc;
 mod error;
 pub mod file;
 pub mod igbt;
@@ -35,6 +37,10 @@ pub mod provenance;
 
 pub use detailed::{
     builtin_detailed_mosfets, find_detailed_mosfet, BodyDiode, DetailedMosfet, TransferPoint,
+};
+pub use emc::{
+    builtin_choke_materials, builtin_detailed_igbts, find_choke_material, find_detailed_igbt,
+    ChokeMaterial, DetailedIgbt,
 };
 pub use error::LibraryError;
 pub use file::{

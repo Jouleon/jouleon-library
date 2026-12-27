@@ -4,6 +4,19 @@ All notable changes to `jouleon-library` are listed here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the crate follows
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [3.6.0] - 2026-12-28
+
+### Added
+
+- Records for EMC filters (module `emc`, jouleon/jouleon#443, #447): `ChokeMaterial` (complex
+  permeability over the frequency and saturation of the core of a common-mode choke) and
+  `DetailedIgbt` (datasheet values of an IGBT with its diode for real switching edges), with generic
+  examples.
+
+### Changed
+
+- Pin jouleon-core 3.9.0 (EMC filter, real edges with transformers and IGBTs).
+
 ## [3.5.0] - 2026-12-27
 
 ### Added
