@@ -158,8 +158,8 @@ pub fn builtin_radiated_limits() -> Vec<RadiatedLimit> {
                  Vehicle manufacturers usually ask for lower limits.",
                 LimitSource {
                     document:
-                        "UN Regulation No. 10, Electromagnetic compatibility, 05 and 06 series of \
-                               amendments"
+                        "UN Regulation No. 10, Electromagnetic compatibility, 05 series of amendments \
+                         (the 06 series has the same values)"
                             .into(),
                     publisher: "United Nations Economic Commission for Europe".into(),
                     section: "paragraphs 6.5.2.1 and 6.6.2.1".into(),
