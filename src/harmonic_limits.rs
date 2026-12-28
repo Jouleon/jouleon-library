@@ -72,7 +72,6 @@ fn order(order: u32, value: f64) -> OrderLimit {
     OrderLimit {
         order,
         value,
-        times_power_factor: false,
         at_most: None,
     }
 }
@@ -107,15 +106,12 @@ fn class_a(n: u32) -> f64 {
     }
 }
 
-/// Class C in shares of the fundamental current; order 3 is 30 % times the power factor.
+/// Class C in shares of the fundamental current. Order 3 has 27 % since edition 5.1 (2020); before, it was
+/// 30 % times the power factor.
 fn class_c() -> Vec<OrderLimit> {
-    let third = OrderLimit {
-        times_power_factor: true,
-        ..order(3, 0.30)
-    };
     let mut orders = vec![
         order(2, 0.02),
-        third,
+        order(3, 0.27),
         order(5, 0.10),
         order(7, 0.07),
         order(9, 0.05),
@@ -195,7 +191,8 @@ pub fn builtin_harmonic_limits() -> Vec<HarmonicLimit> {
         name: format!("IEC 61000-3-12, {name}"),
         input_current: [16.0, 75.0],
         table: HarmonicTable {
-            basis: HarmonicBasis::Fundamental,
+            // The reference current of edition 2 (2011), 3.12; edition 1 had the fundamental.
+            basis: HarmonicBasis::Rms,
             rows,
         },
         note: format!(
@@ -225,8 +222,10 @@ pub fn builtin_harmonic_limits() -> Vec<HarmonicLimit> {
         up_to_16(
             "C",
             one_row(HarmonicBasis::Fundamental, class_c()),
-            "Lighting equipment above 25 W.",
-            guide("p. 4 and p. 6, class C"),
+            "Lighting equipment above 25 W. The 3rd harmonic has 27 % since edition 5.1 of 2020 (AMETEK \
+             CTS, Technical Note 0112, \"Changes to IEC 61000-3-2 AMD1 ED5\"); older editions have 30 % \
+             times the power factor.",
+            guide("p. 4 and p. 6, class C, without the 3rd harmonic"),
         ),
         up_to_16(
             "D",
@@ -281,13 +280,13 @@ mod tests {
     use super::*;
     use jouleon_core::mains::MainsOperation;
 
-    /// Limits in A for 10 A, 2 kW, λ = 0.9 and the orders of `want`.
+    /// Limits in A for 10 A, 2 kW and the orders of `want`.
     fn check(id: &str, r_sce: Option<f64>, want: &[(usize, f64)]) {
         let l = find_harmonic_limit(id).unwrap();
         let operation = MainsOperation {
             i_1: 10.0,
+            i_rms: 10.0,
             p: 2000.0,
-            power_factor: Some(0.9),
             r_sce,
         };
         let c = l.table.compare(&[10.0], &operation).unwrap();
@@ -361,8 +360,8 @@ mod tests {
         let l = find_harmonic_limit("iec61000-3-2-class-d").unwrap();
         let operation = MainsOperation {
             i_1: 2.0,
+            i_rms: 2.5,
             p: 300.0,
-            power_factor: None,
             r_sce: None,
         };
         let c = l.table.compare(&[2.0], &operation).unwrap();
