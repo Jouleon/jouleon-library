@@ -76,6 +76,8 @@ Owner role: `library-io` · Full instructions: [docs/agents/implementation/libra
 - `EmissionLimit` (`src/limits.rs`): quasi-peak and average `LimitLine` (dBµV over Hz), inductance of
   the artificial network it belongs to, note and source. Built in: CISPR 11 group 1 and
   47 CFR 15.107, classes A and B. Levels and margins are calculated in `jouleon_core::emc`.
+- `HarmonicLimit` (`src/harmonic_limits.rs`, jouleon/jouleon#449): harmonic currents at the mains, classes A
+  to D of IEC 61000-3-2 and two tables of IEC 61000-3-12. Evaluated by `jouleon_core::mains`.
 - A new limit needs a source with section or page. No text may say that equipment passes.
 
 Repository-wide rules: [AGENTS.md](https://github.com/jouleon/jouleon/blob/main/AGENTS.md).

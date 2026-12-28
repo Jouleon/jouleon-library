@@ -27,6 +27,7 @@ pub mod detailed;
 pub mod emc;
 mod error;
 pub mod file;
+pub mod harmonic_limits;
 pub mod igbt;
 pub mod limits;
 pub mod magnetics;
@@ -48,6 +49,7 @@ pub use file::{
     record_file_name, to_json, validate_library, write_library, write_record, Library,
     FORMAT_VERSION,
 };
+pub use harmonic_limits::{builtin_harmonic_limits, find_harmonic_limit, HarmonicLimit};
 pub use igbt::{
     DiodeChip, DiodeRecovery, IgbtChip, IgbtPackage, IgbtRecord, IgbtSwitching, LinearOnState,
 };

@@ -4,6 +4,18 @@ All notable changes to `jouleon-library` are listed here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the crate follows
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [3.7.0] - 2026-12-28
+
+### Added
+
+- Limits of the harmonic currents at the mains (module `harmonic_limits`, jouleon/jouleon#449):
+  `HarmonicLimit` with table, range of the input current, note and source. Built in: classes A to D of
+  IEC 61000-3-2 and two tables of IEC 61000-3-12.
+
+### Changed
+
+- Pin jouleon-core 3.10.0 (receiver, harmonics and power).
+
 ## [3.6.0] - 2026-12-28
 
 ### Added
