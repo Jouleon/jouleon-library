@@ -14,7 +14,8 @@
 //! to the `jouleon-core` IGBT/diode loss parameters in [`igbt`]) and magnetic core materials
 //! ([`MagneticMaterial`], [`builtin_magnetic_materials`], [`find_magnetic_material`], mapped to
 //! `jouleon_core::losses::SteinmetzParams` in [`magnetics`]). Limits of the conducted emission
-//! ([`EmissionLimit`], [`builtin_emission_limits`]) are in [`limits`], core materials of common-mode
+//! ([`EmissionLimit`], [`builtin_emission_limits`]) are in [`limits`], those of the radiated emission
+//! ([`RadiatedLimit`]) in [`radiated_limits`], core materials of common-mode
 //! chokes ([`ChokeMaterial`]) and IGBTs with real edges ([`DetailedIgbt`]) in [`emc`].
 //!
 //! Datasheet import ([`datasheet`]): PDF text per page (feature `pdf`, default on), a
@@ -35,6 +36,7 @@ mod magnetics_parts;
 pub mod merge;
 mod parts;
 pub mod provenance;
+pub mod radiated_limits;
 
 pub use detailed::{
     builtin_detailed_mosfets, find_detailed_mosfet, BodyDiode, DetailedMosfet, TransferPoint,
@@ -59,6 +61,8 @@ pub use magnetics::{
     MagneticCore, MagneticMaterial, SteinmetzFitRange,
 };
 pub use provenance::{is_example_id, DatasheetRef, ExtractedBy, Source, EXAMPLE_ID_PREFIX};
+
+pub use radiated_limits::{builtin_radiated_limits, find_radiated_limit, RadiatedLimit};
 
 use jouleon_core::losses::{EnergyScaling, MosfetParams, SwitchingEnergyTable};
 use jouleon_core::thermal::{Foster, FosterElement};
