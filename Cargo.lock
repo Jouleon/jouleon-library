@@ -266,15 +266,15 @@ checksum = "3bd1574e617a9a6c1f8f8181bd7e841e1f20e4277607ef28945765188d6284d4"
 
 [[package]]
 name = "jouleon-core"
-version = "3.10.0"
-source = "git+https://github.com/jouleon/jouleon-core?tag=v3.10.0#f550f07d50b16a862a2379c4b2401fb7bc520edd"
+version = "3.11.0"
+source = "git+https://github.com/jouleon/jouleon-core?tag=v3.11.0#7f2e8c6ee2bdea5ddee00eb690397bec91569892"
 dependencies = [
  "serde",
 ]
 
 [[package]]
 name = "jouleon-library"
-version = "3.7.0"
+version = "3.8.0"
 dependencies = [
  "jouleon-core",
  "pdf-extract",

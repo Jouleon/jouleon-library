@@ -4,6 +4,19 @@ All notable changes to `jouleon-library` are listed here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the crate follows
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [3.8.0] - 2026-12-28
+
+### Added
+
+- Limits of the radiated emission (module `radiated_limits`, jouleon/jouleon#453): `RadiatedLimit`
+  with a quasi-peak and an average line in dBµV/m, the antenna distance and the kind of site it belongs
+  to, note and source. Built in: UN Regulation No. 10 (1 m), CISPR 11 (EN 55011) group 1 classes A and B (3 m, 10 m) and
+  47 CFR 15.109 (class B at 3 m, class A at 10 m).
+
+### Changed
+
+- Pin jouleon-core 3.11.0 (estimate of the radiated emission).
+
 ## [3.7.0] - 2026-12-28
 
 ### Added
