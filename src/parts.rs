@@ -40,7 +40,9 @@ fn foster(elements: &[(f64, f64)]) -> Foster {
 /// Loss records: conduction, switching energies at one operating point, thermal chain.
 ///
 /// `r_ds_on_tc` is the straight line between the table values at 25 and 175 °C; the curves of the
-/// datasheets are bent, at 100 °C the line is up to 9 % too high. R_th,jc and the thermal chains
+/// datasheets are bent, at 100 °C the line is up to 9 % too high. The switching energies are measured with
+/// the body diode of the same part as freewheeling diode, so E_on contains its recovery; their temperature
+/// coefficients are straight lines through the figures, within 4 %. R_th,jc and the thermal chains
 /// are the maximum values of the datasheets.
 pub(crate) fn switches() -> Vec<Switch> {
     vec![
@@ -59,6 +61,9 @@ pub(crate) fn switches() -> Vec<Switch> {
                 e_off_ref: 70e-6,
                 i_ref: 35.0,
                 v_ref: 800.0,
+                // Fig. 25: E_on 233, 271, 315 and 364 µJ at 25, 75, 125 and 175 °C; E_off constant.
+                e_on_tc: 3.6e-3,
+                e_off_tc: 0.0,
             },
             // Fit of the single-pulse curve of Fig. 13, within 4 % from 10 µs on.
             z_th_jc: foster(&[(0.016, 1.6e-5), (0.185, 6.2e-4), (0.329, 3.7e-2)]),
@@ -67,7 +72,7 @@ pub(crate) fn switches() -> Vec<Switch> {
                 "G3R40MT12K",
                 "1200V 34mΩ SiC MOSFET",
                 "Rev 23/Aug",
-                "p. 1 ratings; p. 2 electrical characteristics; p. 3 R_th,jc; p. 7 Fig. 13",
+                "p. 1 ratings; p. 2 electrical characteristics; p. 3 R_th,jc; p. 7 Fig. 13; p. 10 Fig. 25",
             ),
         },
         Switch {
@@ -86,6 +91,10 @@ pub(crate) fn switches() -> Vec<Switch> {
                 e_off_ref: 23e-6,
                 i_ref: 35.0,
                 v_ref: 400.0,
+                // Fig. 27: E_on 52, 54.5, 58.6 and 65 µJ, E_off 34.6, 35.9, 37.3 and 38.7 µJ at 25, 75, 125 and
+                // 175 °C.
+                e_on_tc: 1.4e-3,
+                e_off_tc: 0.8e-3,
             },
             // Fit of the single-pulse curve of Fig. 14, within 2 % from 10 µs on.
             z_th_jc: foster(&[(0.1, 3.7e-4), (0.205, 2.1e-3), (0.205, 1.4e-2)]),
@@ -94,7 +103,7 @@ pub(crate) fn switches() -> Vec<Switch> {
                 "G3F25MT06K",
                 "650 V 20.5 mΩ SiC MOSFET",
                 "Rev 24/Aug",
-                "p. 1 ratings; p. 2 electrical characteristics; p. 3 R_th,jc; p. 7 Fig. 14",
+                "p. 1 ratings; p. 2 electrical characteristics; p. 3 R_th,jc; p. 7 Fig. 14; p. 10 Fig. 27",
             ),
         },
     ]

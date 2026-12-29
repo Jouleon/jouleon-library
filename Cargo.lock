@@ -274,7 +274,7 @@ dependencies = [
 
 [[package]]
 name = "jouleon-library"
-version = "3.8.4"
+version = "4.0.0"
 dependencies = [
  "jouleon-core",
  "pdf-extract",
@@ -736,3 +736,35 @@ name = "zmij"
 version = "1.0.23"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "29666d0abbfad1e3dc4dcf6144730dd3a3ab225bbbdac83319345b1b44ccfc1b"
+
+[[patch.unused]]
+name = "jouleon-ai"
+version = "3.20.2"
+
+[[patch.unused]]
+name = "jouleon-llm"
+version = "3.20.2"
+
+[[patch.unused]]
+name = "jouleon-fem2d"
+version = "3.2.1"
+
+[[patch.unused]]
+name = "jouleon-io"
+version = "13.0.0"
+
+[[patch.unused]]
+name = "jouleon-surrogate"
+version = "13.0.0"
+
+[[patch.unused]]
+name = "jouleon-core"
+version = "4.0.0"
+
+[[patch.unused]]
+name = "jouleon-mcp"
+version = "3.9.2"
+
+[[patch.unused]]
+name = "jouleon-vcs"
+version = "3.1.12"

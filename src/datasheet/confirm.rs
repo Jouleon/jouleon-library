@@ -170,6 +170,8 @@ pub fn confirm(
                 e_off_ref: v(FieldKey::EOff),
                 i_ref: v(FieldKey::ETestCurrent),
                 v_ref: v(FieldKey::ETestVoltage),
+                e_on_tc: 0.0,
+                e_off_tc: 0.0,
             },
             z_th_jc: foster(FieldKey::RThJc, FieldKey::TauThJc),
             // T_j,max is not extracted from datasheets yet; the user can add it to the record.

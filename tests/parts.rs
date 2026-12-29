@@ -127,3 +127,36 @@ fn switching_energy_at_the_datasheet_point() {
         close(r.loss(), want, 0.10, id);
     }
 }
+
+/// The switching energies over the temperature against the figures (read off at 300 dpi), relative to
+/// 25 °C: the straight line stays within 4 %. The freewheeling diode of both figures is the body diode of the same
+/// part, so the rise of E_on holds the rise of its recovery charge.
+#[test]
+fn switching_energies_over_the_temperature() {
+    for (id, on_25, on, off_25, off) in [
+        (
+            "G3R40MT12K", // Fig. 25
+            233.0,
+            [251.9, 270.5, 291.9, 315.1, 338.1, 364.0],
+            70.5,
+            [70.5; 6],
+        ),
+        (
+            "G3F25MT06K", // Fig. 27
+            52.4,
+            [53.2, 54.5, 56.3, 58.6, 61.5, 65.0],
+            34.6,
+            [35.3, 35.9, 36.6, 37.3, 37.9, 38.7],
+        ),
+    ] {
+        let e = find(id).unwrap().electrical;
+        for (k, t) in [50.0, 75.0, 100.0, 125.0, 150.0, 175.0]
+            .into_iter()
+            .enumerate()
+        {
+            let (e_on, e_off) = e.switching_energies(t).unwrap();
+            close(e_on / e.e_on_ref, on[k] / on_25, 0.04, id);
+            close(e_off / e.e_off_ref, off[k] / off_25, 0.04, id);
+        }
+    }
+}

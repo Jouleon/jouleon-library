@@ -1,7 +1,7 @@
-//! Record files of library format 4 (Git support G1, jouleon/jouleon#352): one record per file,
+//! Record files of the library, since format 4 (Git support G1, jouleon/jouleon#352): one record per file,
 //! canonical bytes, file names from ids, strict reading.
 //!
-//! `data/record_v4_*.json` are the first MOSFET and the first IGBT record of `data/library_v2.json` (fictional test
+//! `data/record_v4_*.json` and `data/record_v5_*.json` are the first MOSFET and the first IGBT record of `data/library_v2.json` (fictional test
 //! fixtures, not real parts) as stored record files.
 
 use jouleon_library::datasheet::LibraryRecord;
@@ -12,8 +12,10 @@ use jouleon_library::{
 use serde_json::Value;
 
 const V2: &str = include_str!("data/library_v2.json");
-const MOSFET: &str = include_str!("data/record_v4_mosfet.json");
-const IGBT: &str = include_str!("data/record_v4_igbt.json");
+const MOSFET: &str = include_str!("data/record_v5_mosfet.json");
+const IGBT: &str = include_str!("data/record_v5_igbt.json");
+const MOSFET_V4: &str = include_str!("data/record_v4_mosfet.json");
+const IGBT_V4: &str = include_str!("data/record_v4_igbt.json");
 
 #[test]
 fn stored_record_files_hold_the_records_of_the_v2_file() {
@@ -28,6 +30,31 @@ fn stored_record_files_hold_the_records_of_the_v2_file() {
     );
 }
 
+/// Version 4 has no temperature coefficient of the switching energies: 0, and nothing else changes.
+#[test]
+fn stored_v4_record_files_migrate_to_v5() {
+    for (old, new) in [(MOSFET_V4, MOSFET), (IGBT_V4, IGBT)] {
+        let rec = read_record(old).unwrap();
+        assert_eq!(rec, read_record(new).unwrap());
+        assert_eq!(write_record(&rec).unwrap(), new);
+        if let LibraryRecord::Mosfet(s) = rec {
+            assert_eq!((s.electrical.e_on_tc, s.electrical.e_off_tc), (0.0, 0.0));
+        }
+    }
+}
+
+/// A coefficient that is set is written and read back.
+#[test]
+fn temperature_coefficients_round_trip() {
+    let mut rec = read_record(MOSFET).unwrap();
+    if let LibraryRecord::Mosfet(s) = &mut rec {
+        s.electrical.e_on_tc = 0.0036;
+    }
+    let json = write_record(&rec).unwrap();
+    assert!(json.contains("\"e_on_tc\": 0.0036") && !json.contains("e_off_tc"));
+    assert_eq!(read_record(&json).unwrap(), rec);
+}
+
 #[test]
 fn writing_a_read_record_gives_identical_bytes() {
     for stored in [MOSFET, IGBT] {
@@ -39,12 +66,12 @@ fn writing_a_read_record_gives_identical_bytes() {
 #[test]
 fn record_file_starts_with_version_and_kind() {
     let v: Value = serde_json::from_str(MOSFET).unwrap();
-    assert_eq!(v["format_version"], 4);
-    assert_eq!(FORMAT_VERSION, 4);
+    assert_eq!(v["format_version"], 5);
+    assert_eq!(FORMAT_VERSION, 5);
     let lines: Vec<&str> = MOSFET.lines().take(3).collect();
     assert_eq!(
         lines,
-        ["{", "  \"format_version\": 4,", "  \"kind\": \"mosfet\","]
+        ["{", "  \"format_version\": 5,", "  \"kind\": \"mosfet\","]
     );
 }
 
@@ -123,12 +150,12 @@ fn bad_record_files_are_errors_not_panics() {
         read_record(&no_source),
         Err(LibraryError::MissingSource { index: 0, .. })
     ));
-    let v3 = MOSFET.replace("\"format_version\": 4", "\"format_version\": 3");
+    let v3 = MOSFET.replace("\"format_version\": 5", "\"format_version\": 3");
     assert!(matches!(
         read_record(&v3),
         Err(LibraryError::UnsupportedFormatVersion { found: 3, .. })
     ));
-    let v9 = MOSFET.replace("\"format_version\": 4", "\"format_version\": 9");
+    let v9 = MOSFET.replace("\"format_version\": 5", "\"format_version\": 9");
     assert!(read_record(&v9).unwrap_err().to_string().contains('9'));
     let kind = MOSFET.replace("\"kind\": \"mosfet\"", "\"kind\": \"triac\"");
     assert!(matches!(read_record(&kind), Err(LibraryError::Parse(_))));
