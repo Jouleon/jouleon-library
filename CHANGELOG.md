@@ -4,6 +4,18 @@ All notable changes to `jouleon-library` are listed here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the crate follows
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [3.9.0] - 2026-12-29
+
+### Added
+
+- `ThyristorRecord` with `builtin_thyristors` and `find_thyristor` (jouleon/jouleon#426): on-state characteristic, turn-off
+  time t_q and thermal model of a phase control thyristor, mapped to the conduction parameters of jouleon-core. Two
+  generic `example-*` parts, built in only.
+
+### Changed
+
+- Pin jouleon-core 3.15.0.
+
 ## [3.8.4] - 2026-12-29
 
 ### Changed

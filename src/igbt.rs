@@ -330,7 +330,7 @@ impl IgbtRecord {
 
 /// Foster network ranges: at least one element, each `r` finite and ≥ 0 (K/W), `tau` finite
 /// and > 0 (s).
-fn check_foster(z: &Foster) -> Result<(), String> {
+pub(crate) fn check_foster(z: &Foster) -> Result<(), String> {
     if z.elements.is_empty() {
         return Err("needs at least one element".into());
     }
