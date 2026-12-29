@@ -14,6 +14,8 @@ All notable changes to `jouleon-library` are listed here. The format follows
 ### Added
 
 - G3R40MT12K and G3F25MT06K: E_on and E_off over the temperature, from Fig. 25 and Fig. 27 of the datasheets.
+  The coefficients are relative and apply to the energies of the data table. For G3F25MT06K the table has lower energies at
+  25 °C (46 and 23 µJ) than the figure (about 52 and 35 µJ), so the absolute slope is smaller than in the figure as well.
 
 ### Changed
 
