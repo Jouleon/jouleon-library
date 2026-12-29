@@ -71,6 +71,11 @@ Owner role: `library-io` · Full instructions: [docs/agents/implementation/libra
 - Built in only, not part of the library file, and generic `example-*` records so far. A real
   material needs a published µ' and µ'' curve; Magnetics publishes only µ'.
 
+## Thyristors (jouleon/jouleon#426)
+
+- `ThyristorRecord` (`src/thyristor.rs`): on-state line, t_q, thermal model. Built in only, not part of the library file,
+  and generic `example-*` records so far. The conduction loss uses `DiodeParams` with a recovery energy of 0.
+
 ## Limits of the conducted emission (jouleon/jouleon#436)
 
 - `EmissionLimit` (`src/limits.rs`): quasi-peak and average `LimitLine` (dBµV over Hz), inductance of

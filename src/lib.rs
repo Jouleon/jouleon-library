@@ -37,6 +37,7 @@ pub mod merge;
 mod parts;
 pub mod provenance;
 pub mod radiated_limits;
+pub mod thyristor;
 
 pub use detailed::{
     builtin_detailed_mosfets, find_detailed_mosfet, BodyDiode, DetailedMosfet, TransferPoint,
@@ -63,6 +64,8 @@ pub use magnetics::{
 pub use provenance::{is_example_id, DatasheetRef, ExtractedBy, Source, EXAMPLE_ID_PREFIX};
 
 pub use radiated_limits::{builtin_radiated_limits, find_radiated_limit, RadiatedLimit};
+
+pub use thyristor::{builtin_thyristors, find_thyristor, ThyristorRecord};
 
 use jouleon_core::losses::{EnergyScaling, MosfetParams, SwitchingEnergyTable};
 use jouleon_core::thermal::{Foster, FosterElement};
