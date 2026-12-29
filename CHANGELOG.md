@@ -9,7 +9,7 @@ All notable changes to `jouleon-library` are listed here. The format follows
 ### Breaking
 
 - `Switch::electrical` has the block `freewheel` of jouleon-core 5.0.0, `DiodeChip` the field `recovery_free` and
-  `datasheet::ConfirmInput` the fields `e_on_diode` and `recovery_free`. Library format 6; older files are read
+  `datasheet::ConfirmInput` the field `freewheel`. Library format 6; older files are read
   without a statement and give the same losses as before.
 
 ### Added

@@ -2,7 +2,7 @@
 
 use std::collections::BTreeMap;
 
-use jouleon_core::losses::{EnergyScaling, FreewheelData, FreewheelKind, MosfetParams};
+use jouleon_core::losses::{EnergyScaling, FreewheelData, MosfetParams};
 use jouleon_core::thermal::{Foster, FosterElement};
 use serde::{Deserialize, Serialize};
 
@@ -27,13 +27,10 @@ pub struct ConfirmInput {
     /// Package of an IGBT record (required for [`DeviceKind::Igbt`], ignored for MOSFETs).
     #[serde(default)]
     pub package: Option<IgbtPackage>,
-    /// Freewheeling device of the E_on test of a MOSFET, read from its test circuit or conditions; `None`: not
-    /// stated (ignored for IGBTs).
+    /// Freewheeling device of the E_on test of a MOSFET, read from its test circuit or conditions, a second E_on
+    /// at the same test point and whether the part has a recovery. Default: nothing stated. Ignored for IGBTs.
     #[serde(default)]
-    pub e_on_diode: Option<FreewheelKind>,
-    /// The transistor conducts in reverse without a stored charge (GaN HEMT; ignored for IGBTs).
-    #[serde(default)]
-    pub recovery_free: bool,
+    pub freewheel: FreewheelData,
     /// Name or handle of the person who checked the values. Required (not blank).
     pub reviewer: String,
     /// Where the datasheet was obtained, if known.
@@ -179,11 +176,7 @@ pub fn confirm(
                 v_ref: v(FieldKey::ETestVoltage),
                 e_on_tc: 0.0,
                 e_off_tc: 0.0,
-                freewheel: FreewheelData {
-                    e_on_diode: input.e_on_diode,
-                    e_on_other: None,
-                    recovery_free: input.recovery_free,
-                },
+                freewheel: input.freewheel,
             },
             z_th_jc: foster(FieldKey::RThJc, FieldKey::TauThJc),
             // T_j,max is not extracted from datasheets yet; the user can add it to the record.
