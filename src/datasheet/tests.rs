@@ -6,6 +6,7 @@
 
 use super::*;
 use crate::{read_library, write_library, ExtractedBy, Library, Source};
+use jouleon_core::losses::FreewheelKind;
 
 /// Page texts of the MOSFET fixture: from the PDF when the `pdf` feature is on.
 fn mosfet_pages() -> Vec<String> {
@@ -100,6 +101,8 @@ fn confirm_input() -> ConfirmInput {
         description: "Fictional 650 V MOSFET imported from the test fixture".into(),
         technology: "Si MOSFET".into(),
         package: None,
+        e_on_diode: Some(FreewheelKind::WithRecovery),
+        recovery_free: false,
         reviewer: "test reviewer".into(),
         url: None,
     }
@@ -196,6 +199,10 @@ fn confirmed_record_round_trips_through_the_library_file() {
     assert_eq!(s.electrical.e_off_ref, 35e-6);
     assert_eq!(s.electrical.i_ref, 15.0);
     assert_eq!(s.electrical.v_ref, 400.0);
+    assert_eq!(
+        s.electrical.freewheel.e_on_diode,
+        Some(FreewheelKind::WithRecovery)
+    );
     assert_eq!(s.z_th_jc.elements.len(), 1);
     assert_eq!(s.z_th_jc.elements[0].r, 0.45);
     assert_eq!(s.z_th_jc.elements[0].tau, 2e-3);

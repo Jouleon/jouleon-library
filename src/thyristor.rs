@@ -4,7 +4,7 @@
 //! Built in only, not part of the library file. The records so far are generic `example-*` parts;
 //! a real part needs its datasheet as [`Source`], as every record.
 
-use jouleon_core::losses::{DiodeParams, EnergyScaling};
+use jouleon_core::losses::{DiodeParams, EnergyScaling, FreewheelKind};
 use jouleon_core::thermal::{Foster, FosterElement};
 use serde::{Deserialize, Serialize};
 
@@ -76,6 +76,8 @@ impl ThyristorRecord {
             r_f_ref: on.r_ref,
             r_f_tc: on.r_tc,
             e_rec_ref: 0.0,
+            // A thyristor stores charge like a pn diode.
+            recovery: Some(FreewheelKind::WithRecovery),
             e_scaling: EnergyScaling::linear(self.i_t_av, self.v_drm, on.t_j_ref),
         }
     }

@@ -67,7 +67,9 @@ pub use radiated_limits::{builtin_radiated_limits, find_radiated_limit, Radiated
 
 pub use thyristor::{builtin_thyristors, find_thyristor, ThyristorRecord};
 
-use jouleon_core::losses::{EnergyScaling, MosfetParams, SwitchingEnergyTable};
+use jouleon_core::losses::{
+    EnergyScaling, FreewheelData, FreewheelKind, MosfetParams, SwitchingEnergyTable, TurnOnEnergy,
+};
 use jouleon_core::thermal::{Foster, FosterElement};
 use serde::{Deserialize, Serialize};
 
@@ -109,10 +111,30 @@ impl Switch {
     /// - [`Source::Example`] requires an `example-*` id and a description that contains the
     ///   word "example";
     /// - for [`Source::Datasheet`], title, manufacturer, revision and page are not blank, and an
-    ///   AI import names its reviewer.
+    ///   AI import names its reviewer;
+    /// - a second turn-on energy is finite and ≥ 0 and comes with the freewheeling diode of the first one.
     pub fn validate(&self) -> Result<(), LibraryError> {
         validate_provenance(&self.id, &self.description, &self.source)?;
-        validate_t_j_max(&self.id, self.t_j_max)
+        validate_t_j_max(&self.id, self.t_j_max)?;
+        let invalid = |message: &str| {
+            Err(LibraryError::InvalidValue {
+                id: self.id.clone(),
+                field: "electrical.freewheel",
+                message: message.into(),
+            })
+        };
+        match (
+            &self.electrical.freewheel.e_on_other,
+            self.electrical.freewheel.e_on_diode,
+        ) {
+            (Some(_), None) => {
+                invalid("a second turn-on energy needs the freewheeling diode of the first one")
+            }
+            (Some(e), _) if !(e.e_ref.is_finite() && e.e_ref >= 0.0 && e.tc.is_finite()) => {
+                invalid("the second turn-on energy must be finite and ≥ 0")
+            }
+            _ => Ok(()),
+        }
     }
 }
 
@@ -217,6 +239,14 @@ fn builtin_example_source() -> Source {
     }
 }
 
+/// The freewheeling diode of the E_on test, without a second energy.
+pub(crate) fn measured_with(diode: FreewheelKind) -> FreewheelData {
+    FreewheelData {
+        e_on_diode: Some(diode),
+        ..Default::default()
+    }
+}
+
 /// The built-in library: example parts, then real parts with their datasheet as source.
 ///
 /// Example parts: the maximum junction temperatures (`t_j_max`) are example
@@ -238,6 +268,7 @@ pub fn builtin() -> Vec<Switch> {
                 v_ref: 50.0,
                 e_on_tc: 0.0,
                 e_off_tc: 0.0,
+                freewheel: measured_with(FreewheelKind::WithRecovery),
             },
             z_th_jc: Foster {
                 elements: vec![
@@ -262,6 +293,14 @@ pub fn builtin() -> Vec<Switch> {
                 v_ref: 800.0,
                 e_on_tc: 0.0,
                 e_off_tc: 0.0,
+                freewheel: FreewheelData {
+                    e_on_diode: Some(FreewheelKind::WithRecovery),
+                    e_on_other: Some(TurnOnEnergy {
+                        e_ref: 280e-6,
+                        tc: 0.0,
+                    }),
+                    recovery_free: false,
+                },
             },
             z_th_jc: Foster {
                 elements: vec![
@@ -286,6 +325,10 @@ pub fn builtin() -> Vec<Switch> {
                 v_ref: 400.0,
                 e_on_tc: 0.0,
                 e_off_tc: 0.0,
+                freewheel: FreewheelData {
+                    recovery_free: true,
+                    ..measured_with(FreewheelKind::WithoutRecovery)
+                },
             },
             z_th_jc: Foster {
                 elements: vec![
@@ -316,9 +359,11 @@ pub fn find(id: &str) -> Option<Switch> {
 ///   Power Semiconductors*, 2nd ed., 2015, section 3.3) and sampled E_on/E_off tables that follow
 ///   the same scaling law at the grid points (same values as the generic example in the
 ///   `jouleon_core::losses::igbt` unit tests).
+/// - `example-igbt-sic-diode-1200v`: 1200 V / 40 A discrete whose diode is a SiC Schottky diode without
+///   reverse recovery, e.g. as the rectifier of a boost converter.
 ///
 /// Maximum junction temperatures (`t_j_max`, example values, not from a datasheet): 150 °C for
-/// the module position, 175 °C for the discrete.
+/// the module position, 175 °C for the discretes.
 pub fn builtin_igbts() -> Vec<IgbtRecord> {
     vec![
         IgbtRecord {
@@ -367,6 +412,7 @@ pub fn builtin_igbts() -> Vec<IgbtRecord> {
                     e_rec_ref: 4e-3,
                     scaling: EnergyScaling::linear(150.0, 600.0, 125.0),
                 }),
+                recovery_free: false,
                 e_rec_table: None,
                 z_th_jc: Foster {
                     elements: vec![
@@ -457,12 +503,68 @@ pub fn builtin_igbts() -> Vec<IgbtRecord> {
                         tc_e: 0.006,
                     },
                 }),
+                recovery_free: false,
                 e_rec_table: None,
                 z_th_jc: Foster {
                     elements: vec![
                         FosterElement { r: 0.10, tau: 5e-4 },
                         FosterElement { r: 0.25, tau: 5e-3 },
                         FosterElement { r: 0.15, tau: 5e-2 },
+                    ],
+                },
+            },
+            t_j_max: Some(175.0),
+            source: builtin_example_source(),
+        },
+        IgbtRecord {
+            id: "example-igbt-sic-diode-1200v".into(),
+            description: "Generic 1200 V / 40 A discrete IGBT with co-packed SiC Schottky diode \
+                          (example values)"
+                .into(),
+            technology: "Si IGBT, SiC Schottky diode".into(),
+            package: IgbtPackage::Discrete,
+            v_ces_max: 1200.0,
+            i_c_nom: 40.0,
+            igbt: IgbtChip {
+                on_state: LinearOnState {
+                    t_j_ref: 25.0,
+                    v_0_ref: 0.9,
+                    v_0_tc: -1e-3,
+                    r_ref: 0.025,
+                    r_tc: 0.004,
+                },
+                switching: Some(IgbtSwitching {
+                    e_on_ref: 0.8e-3,
+                    e_off_ref: 1.5e-3,
+                    scaling: EnergyScaling::linear(40.0, 600.0, 125.0),
+                }),
+                e_on_table: None,
+                e_off_table: None,
+                r_g_on: None,
+                r_g_off: None,
+                z_th_jc: Foster {
+                    elements: vec![
+                        FosterElement { r: 0.10, tau: 5e-4 },
+                        FosterElement { r: 0.30, tau: 1e-2 },
+                    ],
+                },
+            },
+            diode: DiodeChip {
+                // SiC Schottky: the forward voltage rises with the temperature at the rated current.
+                on_state: LinearOnState {
+                    t_j_ref: 25.0,
+                    v_0_ref: 0.95,
+                    v_0_tc: -1.2e-3,
+                    r_ref: 0.016,
+                    r_tc: 0.007,
+                },
+                recovery: None,
+                recovery_free: true,
+                e_rec_table: None,
+                z_th_jc: Foster {
+                    elements: vec![
+                        FosterElement { r: 0.15, tau: 5e-4 },
+                        FosterElement { r: 0.35, tau: 1e-2 },
                     ],
                 },
             },

@@ -4,6 +4,26 @@ All notable changes to `jouleon-library` are listed here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the crate follows
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [5.0.0] - 2026-12-29
+
+### Breaking
+
+- `Switch::electrical` has the block `freewheel` of jouleon-core 5.0.0, `DiodeChip` the field `recovery_free` and
+  `datasheet::ConfirmInput` the fields `e_on_diode` and `recovery_free`. Library format 6; older files are read
+  without a statement and give the same losses as before.
+
+### Added
+
+- Parts state the freewheeling device their E_on was measured with (jouleon/jouleon#466): the body diode of the same part
+  for G3R40MT12K, G3F25MT06K and the silicon and SiC examples, a HEMT for `example-gan-650v`, which conducts in
+  reverse without a stored charge. `example-sic-1200v` has a second E_on for a diode without recovery.
+- A diode can state that it has no reverse recovery (SiC Schottky): `DiodeChip::recovery_free`. New example
+  `example-igbt-sic-diode-1200v`.
+
+### Changed
+
+- Pin jouleon-core 5.0.0.
+
 ## [4.0.0] - 2026-12-29
 
 ### Breaking

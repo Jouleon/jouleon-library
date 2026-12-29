@@ -24,10 +24,14 @@
 //!   keeps a change to one part a change to one file, so two devices that edit different parts
 //!   never touch the same file. The single library file keeps its shape; migration v3 → v4:
 //!   none.
-//! - **5** (current, v4.0.0): adds the optional fields `e_on_tc` and `e_off_tc` (temperature
+//! - **5** (v4.0.0): adds the optional fields `e_on_tc` and `e_off_tc` (temperature
 //!   coefficients of the switching energies in 1/K) to the `electrical` block of `parts` records.
 //!   Migration v4 → v5: none, a missing coefficient is 0 (energies independent of the
 //!   temperature, as before).
+//! - **6** (current, v5.0.0): adds the optional block `freewheel` (freewheeling device of the E_on test, second
+//!   turn-on energy, reverse conduction without charge, [`jouleon_core::losses::FreewheelData`]) to `electrical`
+//!   of `parts` records and `recovery_free` to the `diode` of `igbts` records. Migration v5 → v6: none, nothing
+//!   is stated (losses as before).
 //!
 //! Reading is strict: `format_version` must be supported, every record must have a `source`, and
 //! all records must pass [`validate_library`]. Unknown extra fields are ignored (forward
@@ -43,7 +47,7 @@ use serde::Serialize;
 use serde_json::{Map, Value};
 
 /// Current library file format version (written by [`write_library`] / [`to_json`]).
-pub const FORMAT_VERSION: u32 = 5;
+pub const FORMAT_VERSION: u32 = 6;
 
 /// Oldest format version that can still be read (migrated on load).
 const OLDEST_READABLE_VERSION: u64 = 1;
