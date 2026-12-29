@@ -17,13 +17,17 @@
 //! - **3** (v2.7.0): adds the optional field `t_j_max` (maximum junction temperature in
 //!   °C) to `parts` and `igbts` records. Migration v2 → v3: no record states a T_j,max (no
 //!   limit check until the user adds it).
-//! - **4** (current, v3.0.0, Git support G1 jouleon/jouleon#352): adds the **record file**, one
+//! - **4** (v3.0.0, Git support G1 jouleon/jouleon#352): adds the **record file**, one
 //!   record per file, for the library of a Git workspace (`library/parts/<id>.json`, file name
 //!   from [`record_file_name`]): `{"format_version": 4, "kind": "mosfet" | "igbt", ...}` with
 //!   the record's fields after `kind` ([`write_record`], [`read_record`]). One file per record
 //!   keeps a change to one part a change to one file, so two devices that edit different parts
 //!   never touch the same file. The single library file keeps its shape; migration v3 → v4:
 //!   none.
+//! - **5** (current, v4.0.0): adds the optional fields `e_on_tc` and `e_off_tc` (temperature
+//!   coefficients of the switching energies in 1/K) to the `electrical` block of `parts` records.
+//!   Migration v4 → v5: none, a missing coefficient is 0 (energies independent of the
+//!   temperature, as before).
 //!
 //! Reading is strict: `format_version` must be supported, every record must have a `source`, and
 //! all records must pass [`validate_library`]. Unknown extra fields are ignored (forward
@@ -39,7 +43,7 @@ use serde::Serialize;
 use serde_json::{Map, Value};
 
 /// Current library file format version (written by [`write_library`] / [`to_json`]).
-pub const FORMAT_VERSION: u32 = 4;
+pub const FORMAT_VERSION: u32 = 5;
 
 /// Oldest format version that can still be read (migrated on load).
 const OLDEST_READABLE_VERSION: u64 = 1;

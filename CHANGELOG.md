@@ -4,6 +4,23 @@ All notable changes to `jouleon-library` are listed here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the crate follows
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [4.0.0] - 2026-12-29
+
+### Breaking
+
+- `Switch::electrical` has the temperature coefficients of the switching energies `e_on_tc` and `e_off_tc` of jouleon-core
+  4.0.0. Library format 5; files of version 1 to 4 are read with coefficients of 0.
+
+### Added
+
+- G3R40MT12K and G3F25MT06K: E_on and E_off over the temperature, from Fig. 25 and Fig. 27 of the datasheets.
+  The coefficients are relative and apply to the energies of the data table. For G3F25MT06K the table has lower energies at
+  25 °C (46 and 23 µJ) than the figure (about 52 and 35 µJ), so the absolute slope is smaller than in the figure as well.
+
+### Changed
+
+- Pin jouleon-core 4.0.0.
+
 ## [3.9.0] - 2026-12-29
 
 ### Added
