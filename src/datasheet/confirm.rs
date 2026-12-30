@@ -2,7 +2,7 @@
 
 use std::collections::BTreeMap;
 
-use jouleon_core::losses::{EnergyScaling, MosfetParams};
+use jouleon_core::losses::{EnergyScaling, FreewheelData, MosfetParams};
 use jouleon_core::thermal::{Foster, FosterElement};
 use serde::{Deserialize, Serialize};
 
@@ -27,6 +27,11 @@ pub struct ConfirmInput {
     /// Package of an IGBT record (required for [`DeviceKind::Igbt`], ignored for MOSFETs).
     #[serde(default)]
     pub package: Option<IgbtPackage>,
+    /// Freewheeling device of the E_on test of a MOSFET, read from its test circuit or conditions, a second E_on
+    /// at the same test point and whether the part has a recovery. For an IGBT only `recovery_free` counts: its
+    /// antiparallel diode is a SiC Schottky diode (then without E_rec). Default: nothing stated.
+    #[serde(default)]
+    pub freewheel: FreewheelData,
     /// Name or handle of the person who checked the values. Required (not blank).
     pub reviewer: String,
     /// Where the datasheet was obtained, if known.
@@ -172,6 +177,7 @@ pub fn confirm(
                 v_ref: v(FieldKey::ETestVoltage),
                 e_on_tc: 0.0,
                 e_off_tc: 0.0,
+                freewheel: input.freewheel,
             },
             z_th_jc: foster(FieldKey::RThJc, FieldKey::TauThJc),
             // T_j,max is not extracted from datasheets yet; the user can add it to the record.
@@ -235,6 +241,7 @@ pub fn confirm(
                             FieldKey::DiodeETc,
                         ),
                     }),
+                    recovery_free: input.freewheel.recovery_free,
                     e_rec_table: None,
                     z_th_jc: foster(FieldKey::RThJcDiode, FieldKey::TauThJcDiode),
                 },
@@ -258,6 +265,18 @@ fn is_tj(symbol: &str) -> bool {
     matches!(s.as_str(), "tj" | "tvj" | "tvjop")
 }
 
+/// Names of what `data` states, for the source text of a record: these values are typed in, not extracted.
+pub fn freewheel_entries(data: &FreewheelData) -> Vec<&'static str> {
+    [
+        (data.e_on_diode.is_some(), "freewheeling diode of E_on"),
+        (data.e_on_other.is_some(), "E_on (other diode)"),
+        (data.recovery_free, "no reverse recovery"),
+    ]
+    .into_iter()
+    .filter_map(|(stated, name)| stated.then_some(name))
+    .collect()
+}
+
 /// Datasheet source with the page of every stored value.
 fn source(c: &DatasheetCandidate, input: &ConfirmInput) -> Source {
     let mut by_page: BTreeMap<u32, Vec<&str>> = BTreeMap::new();
@@ -277,6 +296,13 @@ fn source(c: &DatasheetCandidate, input: &ConfirmInput) -> Source {
             (_, None) => user.push(symbol),
         }
     }
+    user.extend(freewheel_entries(&match c.device_kind {
+        DeviceKind::Mosfet => input.freewheel,
+        DeviceKind::Igbt => FreewheelData {
+            recovery_free: input.freewheel.recovery_free,
+            ..FreewheelData::default()
+        },
+    }));
     let mut parts: Vec<String> = by_page
         .iter()
         .map(|(p, keys)| format!("p. {p}: {}", keys.join(", ")))

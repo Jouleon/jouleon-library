@@ -36,7 +36,7 @@ mod tests;
 pub mod units;
 
 pub use checks::{cross_check, Finding, T_EQ_MAX, T_EQ_MIN, V_ON_MAX};
-pub use confirm::{confirm, ConfirmInput, LibraryRecord};
+pub use confirm::{confirm, freewheel_entries, ConfirmInput, LibraryRecord};
 pub use excerpt::relevant_excerpt;
 pub use heuristic::extract_candidate;
 pub use keys::{FieldKey, Group, KeySpec, Requirement};

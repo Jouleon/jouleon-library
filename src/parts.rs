@@ -3,9 +3,9 @@
 
 use crate::detailed::{BodyDiode, DetailedMosfet, TransferPoint};
 use crate::provenance::{DatasheetRef, ExtractedBy, Source};
-use crate::Switch;
+use crate::{measured_with, Switch};
 use jouleon_core::circuit::detailed::{CapacitancePoint, Package};
-use jouleon_core::losses::MosfetParams;
+use jouleon_core::losses::{FreewheelKind, MosfetParams};
 use jouleon_core::thermal::{Foster, FosterElement};
 
 /// Person who compared the values with the datasheets.
@@ -64,6 +64,7 @@ pub(crate) fn switches() -> Vec<Switch> {
                 // Fig. 25: E_on 233, 271, 315 and 364 µJ at 25, 75, 125 and 175 °C; E_off constant.
                 e_on_tc: 3.6e-3,
                 e_off_tc: 0.0,
+                freewheel: measured_with(FreewheelKind::WithRecovery),
             },
             // Fit of the single-pulse curve of Fig. 13, within 4 % from 10 µs on.
             z_th_jc: foster(&[(0.016, 1.6e-5), (0.185, 6.2e-4), (0.329, 3.7e-2)]),
@@ -95,6 +96,7 @@ pub(crate) fn switches() -> Vec<Switch> {
                 // 175 °C.
                 e_on_tc: 1.4e-3,
                 e_off_tc: 0.8e-3,
+                freewheel: measured_with(FreewheelKind::WithRecovery),
             },
             // Fit of the single-pulse curve of Fig. 14, within 2 % from 10 µs on.
             z_th_jc: foster(&[(0.1, 3.7e-4), (0.205, 2.1e-3), (0.205, 1.4e-2)]),

@@ -21,7 +21,9 @@
 //! The library only stores and maps values. Evaluating losses (scaling, interpolation,
 //! temperature dependence) is done by `jouleon-core`.
 
-use jouleon_core::losses::{DiodeParams, EnergyScaling, IgbtParams, SwitchingEnergyTable};
+use jouleon_core::losses::{
+    DiodeParams, EnergyScaling, FreewheelKind, IgbtParams, SwitchingEnergyTable,
+};
 use jouleon_core::thermal::Foster;
 use serde::{Deserialize, Serialize};
 
@@ -141,6 +143,12 @@ pub struct DiodeChip {
     /// E_rec at a test point, or `None` when not given.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub recovery: Option<DiodeRecovery>,
+    /// SiC Schottky diode: no reverse recovery (since library format 6). Then `recovery` and `e_rec_table` must
+    /// be `None`, and the diode counts as a freewheeling device without recovery
+    /// ([`FreewheelKind::WithoutRecovery`]). False (default, omitted in files): a diode with recovery, whose
+    /// energy may be missing.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub recovery_free: bool,
     /// Sampled reverse-recovery energy curve E_rec(I, V, T_j) (A, V, °C → J), or `None`.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub e_rec_table: Option<SwitchingEnergyTable>,
@@ -234,6 +242,14 @@ impl IgbtRecord {
                 .validate()
                 .map_err(|e| self.invalid("igbt.switching", e))?;
         }
+        if self.diode.recovery_free
+            && (self.diode.recovery.is_some() || self.diode.e_rec_table.is_some())
+        {
+            return Err(self.invalid(
+                "diode.recovery_free",
+                "a diode without recovery has no recovery energy",
+            ));
+        }
         if self.diode.recovery.is_some() {
             self.diode_params()?
                 .validate()
@@ -283,23 +299,29 @@ impl IgbtRecord {
 
     /// Maps the diode data to [`DiodeParams`].
     ///
-    /// Errors with [`LibraryError::MissingValue`] (`"diode.recovery"`) when the record has no
-    /// E_rec test point.
+    /// A diode without recovery has the energy 0. Errors with [`LibraryError::MissingValue`]
+    /// (`"diode.recovery"`) when the record of another diode has no E_rec test point.
     pub fn diode_params(&self) -> Result<DiodeParams, LibraryError> {
         let on = &self.diode.on_state;
-        let rec = self
-            .diode
-            .recovery
-            .as_ref()
-            .ok_or_else(|| self.missing("diode.recovery"))?;
+        let (e_rec_ref, e_scaling, recovery) = match &self.diode.recovery {
+            Some(rec) => (rec.e_rec_ref, rec.scaling.clone(), None),
+            // The scaling law of an energy of 0: any valid test point.
+            None if self.diode.recovery_free => (
+                0.0,
+                EnergyScaling::linear(self.i_c_nom, self.v_ces_max, on.t_j_ref),
+                Some(FreewheelKind::WithoutRecovery),
+            ),
+            None => return Err(self.missing("diode.recovery")),
+        };
         Ok(DiodeParams {
             t_j_ref: on.t_j_ref,
             v_f0_ref: on.v_0_ref,
             v_f0_tc: on.v_0_tc,
             r_f_ref: on.r_ref,
             r_f_tc: on.r_tc,
-            e_rec_ref: rec.e_rec_ref,
-            e_scaling: rec.scaling.clone(),
+            e_rec_ref,
+            recovery,
+            e_scaling,
         })
     }
 
@@ -385,10 +407,22 @@ mod tests {
         assert_eq!(r.e_rec_table().map(|_| ()), missing("diode.e_rec_table"));
     }
 
+    /// A Schottky diode is not a diode with missing data: energy 0 and stated as free of recovery.
+    #[test]
+    fn schottky_diode_maps_to_a_device_without_recovery() {
+        let r = find_igbt("example-igbt-sic-diode-1200v").unwrap();
+        let d = r.diode_params().unwrap();
+        d.validate().unwrap();
+        assert_eq!(d.e_rec(40.0, 800.0, 125.0).unwrap(), 0.0);
+        assert_eq!(d.freewheel_kind(), Some(FreewheelKind::WithoutRecovery));
+        let pn = record().diode_params().unwrap();
+        assert_eq!(pn.freewheel_kind(), Some(FreewheelKind::WithRecovery));
+    }
+
     #[test]
     fn out_of_range_values_are_rejected() {
         type Mutate = fn(&mut IgbtRecord);
-        let cases: [(&str, Mutate); 13] = [
+        let cases: [(&str, Mutate); 14] = [
             ("v_ces_max", |r| r.v_ces_max = 0.0),
             ("i_c_nom", |r| r.i_c_nom = f64::NAN),
             ("igbt.r_g_on", |r| r.igbt.r_g_on = Some(-1.0)),
@@ -410,6 +444,7 @@ mod tests {
             }),
             ("igbt.z_th_jc", |r| r.igbt.z_th_jc.elements.clear()),
             ("diode.z_th_jc", |r| r.diode.z_th_jc.elements[0].tau = 0.0),
+            ("diode.recovery_free", |r| r.diode.recovery_free = true),
         ];
         for (field, mutate) in cases {
             let mut r = record();

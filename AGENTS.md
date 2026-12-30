@@ -14,7 +14,7 @@ Owner role: `library-io` · Full instructions: [docs/agents/implementation/libra
 - `Switch::validate` / `validate_all`: `example-*` ids (case-insensitive) must use
   `Source::Example` and say "example" in the description; `Source::Example` requires an
   `example-*` id; datasheet fields must not be blank; ids are unique.
-- `from_json` / `to_json` (`src/file.rs`): library file with `format_version` (currently 5,
+- `from_json` / `to_json` (`src/file.rs`): library file with `format_version` (currently 6,
   see below and the version list in `src/file.rs`). A part without `source` is `LibraryError::MissingSource`. Shape changes bump the
   version and add a migration test against a stored file in `tests/data/`.
 
@@ -55,7 +55,7 @@ Owner role: `library-io` · Full instructions: [docs/agents/implementation/libra
 
 - Library format 4 added the record file (`write_record` / `read_record`): one record per file
   (`library/parts/<id>.json` of a Git workspace, name from `record_file_name`),
-  `{"format_version": 5, "kind": "mosfet" | "igbt", ...}`. Canonical: same record, same
+  `{"format_version": 6, "kind": "mosfet" | "igbt", ...}`. Canonical: same record, same
   bytes; one changed value, one changed line (`tests/record_files.rs`, stored files in
   `tests/data/record_v4_*.json`). `library_record_files` / `library_from_record_files` split and
   join a whole library.
