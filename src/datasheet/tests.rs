@@ -218,7 +218,7 @@ fn confirmed_record_round_trips_through_the_library_file() {
     assert_eq!(
         d.page,
         "p. 1: V_DS, R_th(j-c); p. 2: R_DS(on) (25 °C); p. 3: E_on, E_off, I (E test), \
-         V (E test); user input: α(R_DS(on)), τ_th(j-c)"
+         V (E test); user input: α(R_DS(on)), τ_th(j-c), freewheeling diode of E_on, E_on (other diode)"
     );
     assert_eq!(
         d.extracted_by,
@@ -420,6 +420,22 @@ fn igbt_record_needs_the_user_fits_and_builds_once_given() {
     let mut lib = Library::default();
     record.add_to(&mut lib);
     assert_eq!(read_library(&write_library(&lib).unwrap()).unwrap(), lib);
+
+    // An antiparallel SiC Schottky diode has no E_rec; a record cannot state both.
+    input.freewheel.recovery_free = true;
+    assert!(confirm(&c, &input).is_err());
+    c.fields.retain(|f| f.key != FieldKey::ERec);
+    let LibraryRecord::Igbt(r) = confirm(&c, &input).unwrap() else {
+        panic!("expected an IGBT record")
+    };
+    assert_eq!(
+        r.diode_params().unwrap().freewheel_kind(),
+        Some(FreewheelKind::WithoutRecovery)
+    );
+    let Source::Datasheet(d) = &r.source else {
+        panic!("datasheet source expected")
+    };
+    assert!(d.page.ends_with("no reverse recovery") && !d.page.contains("other diode"));
 }
 
 #[test]
